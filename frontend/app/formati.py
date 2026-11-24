@@ -54,10 +54,13 @@ def numero(valore) -> str:
 
 
 def righe_100g(per_100g: dict | None) -> list[tuple[str, str, str]]:
+    valori = per_100g or {}
+    noti = [k for k in ETICHETTE_100G if k in valori]
+    altri = sorted(k for k in valori if k not in ETICHETTE_100G)
     risultato = []
-    for chiave, valore in (per_100g or {}).items():
+    for chiave in noti + altri:
         etichetta, unita = ETICHETTE_100G.get(chiave, (chiave.replace("_", " ").capitalize(), ""))
-        risultato.append((etichetta, numero(valore), unita))
+        risultato.append((etichetta, numero(valori[chiave]), unita))
     return risultato
 
 

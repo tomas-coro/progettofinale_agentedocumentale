@@ -143,3 +143,9 @@ def test_filtri_data():
     assert quando("2026-11-24T09:42:00+00:00", adesso) == "oggi, 10:42"
     assert quando("2026-11-23T09:42:00+00:00", adesso) == "ieri, 10:42"
     assert quando("2026-11-18T09:42:00+00:00", adesso) == "18 novembre"
+
+
+def test_valori_nutrizionali_in_ordine_fisso():
+    from app.formati import righe_100g
+    mescolati = {"sale": 0.6, "grassi": 15, "zuccheri": 18, "energia_kcal": 430, "xyz": 1}
+    assert [r[0] for r in righe_100g(mescolati)] == ["Energia", "Grassi", "Zuccheri", "Sale", "Xyz"]
