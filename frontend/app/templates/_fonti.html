@@ -1,0 +1,13 @@
+{% if fonti %}
+<div class="fonti">
+  <div class="lbl">Fonti</div>
+  <div class="chips">
+  {% for f in fonti %}
+    {% set u = f.url | url_sicuro %}
+    <{{ "a" if u else "span" }} class="src"{% if u %} href="{{ u }}" target="_blank" rel="noopener noreferrer"{% endif %}>
+      <b>[{{ f.id }}]</b> {{ f.documento }}{% if f.direttiva %} · {{ f.direttiva }}{% endif %}{% if f.pagina %}, p. {{ f.pagina }}{% endif %}
+    </{{ "a" if u else "span" }}>
+  {% endfor %}
+  </div>
+</div>
+{% endif %}

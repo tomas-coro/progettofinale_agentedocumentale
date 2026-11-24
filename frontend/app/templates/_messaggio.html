@@ -9,20 +9,8 @@
 {% else %}
 <article class="a">
   <div class="testo">{{ m.contenuto | md }}</div>
-  {% for s in m.schede_prodotto %}{% include "_scheda.html" %}{% endfor %}
-  {% if m.fonti %}
-  <div class="fonti">
-    <div class="lbl">Fonti</div>
-    <div class="chips">
-    {% for f in m.fonti %}
-      {% set u = f.url | url_sicuro %}
-      <{{ "a" if u else "span" }} class="src"{% if u %} href="{{ u }}" target="_blank" rel="noopener noreferrer"{% endif %}>
-        <b>[{{ f.id }}]</b> {{ f.documento }}{% if f.direttiva %} · {{ f.direttiva }}{% endif %}{% if f.pagina %}, p. {{ f.pagina }}{% endif %}
-      </{{ "a" if u else "span" }}>
-    {% endfor %}
-    </div>
-  </div>
-  {% endif %}
+  {% set schede = m.schede_prodotto %}{% include "_schede.html" %}
+  {% set fonti = m.fonti %}{% include "_fonti.html" %}
   {% if m.fonti or m.schede_prodotto %}
   <p class="disc">I dati dei prodotti sono inseriti da volontari: verifica sempre l'etichetta. Non sostituisco il parere del medico.</p>
   {% endif %}

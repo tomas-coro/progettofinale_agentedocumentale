@@ -1,7 +1,8 @@
 import uuid
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, Form, Request
+from fastapi import Body, FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -63,6 +64,22 @@ async def ultimo_messaggio(request: Request, conv_id: uuid.UUID):
     if not conv["messaggi"]:
         return HTMLResponse("", status_code=204)
     return pagina(request, "_messaggio.html", m=conv["messaggi"][-1])
+
+
+def solo_dizionari(valori) -> list[dict]:
+    if not isinstance(valori, list) or not all(isinstance(v, dict) for v in valori):
+        raise HTTPException(status_code=422, detail="Atteso un elenco di oggetti.")
+    return valori
+
+
+@app.post("/render/fonti", response_class=HTMLResponse)
+async def render_fonti(request: Request, fonti: Annotated[list, Body()]):
+    return pagina(request, "_fonti.html", fonti=solo_dizionari(fonti))
+
+
+@app.post("/render/schede", response_class=HTMLResponse)
+async def render_schede(request: Request, schede: Annotated[list, Body()]):
+    return pagina(request, "_schede.html", schede=solo_dizionari(schede))
 
 
 @app.get("/sidebar", response_class=HTMLResponse)

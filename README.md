@@ -59,11 +59,11 @@ cd frontend && uv run pytest       # pagine, componenti, sicurezza dei contenuti
 
 | Componente | Stato |
 |---|---|
-| Contratti tra componenti | bozza in `docs/contratti.md`, da approvare con Syria e Jiawei |
-| Interfaccia web | scheletro funzionante: conversazioni, streaming, schede prodotto, fonti, strumenti, errori, tema, gesture |
+| Contratti tra componenti | `docs/contratti.md`: API dell'agente approvata da Syria (24/11), ricerca ancora da approvare con Jiawei |
+| Interfaccia web | scheletro funzionante: conversazioni, streaming con Markdown formattato in tempo reale, schede prodotto, fonti, strumenti, errori, tema, gesture |
 | Back-end e database | funzionanti con PostgreSQL |
 | Agente e server MCP | agente finto al suo posto, in attesa di Syria |
 | Ingestion e retrieval | da iniziare (Jiawei) |
 | Docker Compose | 4 servizi: database, agente, back-end, front-end. Mancano Qdrant e server MCP |
 
-Limiti noti dell'interfaccia, da sistemare: rinomina della conversazione senza pulsante (l'API c'è), eliminazione senza "Annulla", durante lo streaming il testo compare senza formattazione Markdown e si formatta alla fine, i caratteri arrivano da Google Fonts (serve la rete).
+Limiti noti dell'interfaccia, da sistemare: rinomina della conversazione senza pulsante (l'API c'è), eliminazione senza "Annulla", i caratteri arrivano da Google Fonts (serve la rete).

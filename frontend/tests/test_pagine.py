@@ -149,3 +149,26 @@ def test_valori_nutrizionali_in_ordine_fisso():
     from app.formati import righe_100g
     mescolati = {"sale": 0.6, "grassi": 15, "zuccheri": 18, "energia_kcal": 430, "xyz": 1}
     assert [r[0] for r in righe_100g(mescolati)] == ["Energia", "Grassi", "Zuccheri", "Sale", "Xyz"]
+
+
+def test_render_schede_in_streaming_usa_lo_stesso_componente(client):
+    r = client.post("/render/schede", json=[SCHEDA])
+    assert r.status_code == 200
+    assert "Non verificabile" in r.text and 'aria-label="Nutri-Score B"' in r.text
+
+
+def test_render_fonti_in_streaming_scarta_url_non_sicuri_ed_esegue_html_no(client):
+    fonte = {"id": "lg-1", "documento": "<script>x</script>", "url": "javascript:alert(1)"}
+    r = client.post("/render/fonti", json=[fonte])
+    assert r.status_code == 200
+    assert "<script>" not in r.text and "javascript:" not in r.text and "[lg-1]" in r.text
+
+
+def test_render_con_corpo_non_valido_da_422(client):
+    assert client.post("/render/fonti", json={"id": "x"}).status_code == 422
+    assert client.post("/render/schede", json=["testo"]).status_code == 422
+
+
+def test_render_elenco_vuoto_non_produce_html(client):
+    assert client.post("/render/fonti", json=[]).text.strip() == ""
+    assert client.post("/render/schede", json=[]).text.strip() == ""

@@ -170,6 +170,53 @@
     try { return { nome, dati: JSON.parse(dati.join("\n")) }; } catch (e) { return null; }
   }
 
+  const md = window.markdownit({ html: false });
+  const riduciMovimento = matchMedia("(prefers-reduced-motion: reduce)");
+
+  function creaScrittore(el) {
+    let coda = "", mostrato = "", attivo = false, inAttesa = [];
+    function disegna() {
+      el.innerHTML = md.render(mostrato);
+      let ultimo = el;
+      while (ultimo.lastElementChild && !["TABLE", "PRE"].includes(ultimo.lastElementChild.tagName)) ultimo = ultimo.lastElementChild;
+      const cursore = document.createElement("span");
+      cursore.className = "cursore";
+      cursore.setAttribute("aria-hidden", "true");
+      ultimo.append(cursore);
+    }
+    function passo() {
+      if (!coda) {
+        attivo = false;
+        inAttesa.splice(0).forEach((risolvi) => risolvi());
+        return;
+      }
+      const n = riduciMovimento.matches ? coda.length : Math.max(1, Math.ceil(coda.length / 8));
+      mostrato += coda.slice(0, n);
+      coda = coda.slice(n);
+      disegna();
+      vaiInFondo(false);
+      requestAnimationFrame(passo);
+    }
+    return {
+      aggiungi(testo) {
+        coda += testo;
+        if (!attivo) { attivo = true; requestAnimationFrame(passo); }
+      },
+      svuotato() {
+        return !coda && !attivo ? Promise.resolve() : new Promise((risolvi) => inAttesa.push(risolvi));
+      },
+      senzaCursore() {
+        el.querySelectorAll(".cursore").forEach((c) => c.remove());
+      },
+    };
+  }
+
+  async function rendi(percorso, dati) {
+    const r = await fetch(percorso, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dati) });
+    if (!r.ok) throw new Error(`Rendering ${percorso} fallito (${r.status}).`);
+    return r.text();
+  }
+
   async function invia(testo) {
     inCorso = true;
     bottone.disabled = true;
@@ -184,13 +231,30 @@
 
     const attesa = nodo(
       '<article class="a pending" aria-busy="true"><div class="sk" aria-hidden="true"><i></i><i></i><i></i></div>' +
-      '<div class="testo-live" hidden></div><div class="steps" role="status" aria-live="polite"></div></article>'
+      '<div class="steps" role="status" aria-live="polite"></div>' +
+      '<div class="testo" hidden></div><div class="extra-schede"></div><div class="extra-fonti"></div></article>'
     );
     msgs.appendChild(attesa);
     vaiInFondo(true);
 
-    const sk = attesa.querySelector(".sk"), live = attesa.querySelector(".testo-live"), passi = attesa.querySelector(".steps");
-    let errore = null, concluso = false;
+    const sk = attesa.querySelector(".sk"), passi = attesa.querySelector(".steps");
+    const live = attesa.querySelector(".testo");
+    const slot = { schede: attesa.querySelector(".extra-schede"), fonti: attesa.querySelector(".extra-fonti") };
+    const scrittore = creaScrittore(live);
+    let errore = null, concluso = false, dopoIlTesto = Promise.resolve();
+
+    function mostraDopoIlTesto(percorso, dati, dove) {
+      dopoIlTesto = dopoIlTesto
+        .then(() => scrittore.svuotato())
+        .then(() => rendi(percorso, dati))
+        .then((html) => {
+          const t = document.createElement("template");
+          t.innerHTML = html.trim();
+          dove.append(t.content);
+          vaiInFondo(false);
+        })
+        .catch((e) => console.error(e));
+    }
 
     try {
       const id = await assicuraConversazione();
@@ -215,8 +279,12 @@
             const riga = [...passi.children].reverse().find((n) => n.dataset.nome === ev.dati.nome && n.classList.contains("run"));
             if (riga) { riga.classList.remove("run"); riga.classList.add(ev.dati.esito === "errore" ? "ko" : "done"); }
           } else if (ev.nome === "token") {
-            sk.hidden = true; live.hidden = false;
-            live.textContent += ev.dati.testo;
+            sk.hidden = true; passi.hidden = true; live.hidden = false;
+            scrittore.aggiungi(ev.dati.testo);
+          } else if (ev.nome === "fonti") {
+            if (Array.isArray(ev.dati) && ev.dati.length) mostraDopoIlTesto("/render/fonti", ev.dati, slot.fonti);
+          } else if (ev.nome === "schede_prodotto") {
+            if (Array.isArray(ev.dati) && ev.dati.length) mostraDopoIlTesto("/render/schede", ev.dati, slot.schede);
           } else if (ev.nome === "errore") {
             errore = ev.dati.messaggio || "Errore sconosciuto.";
           } else if (ev.nome === "fine") {
@@ -233,7 +301,12 @@
     if (errore) {
       mostraErrore(attesa, errore, testo);
     } else {
-      await sostituisciConSalvato(attesa);
+      await dopoIlTesto;
+      await scrittore.svuotato();
+      scrittore.senzaCursore();
+      const finite = attesa.getAnimations({ subtree: true }).filter((an) => an.effect.getTiming().iterations !== Infinity);
+      await Promise.allSettled(finite.map((an) => an.finished));
+      await sostituisciConSalvato(attesa, live);
     }
     aggiornaElenco();
     inCorso = false;
@@ -251,18 +324,19 @@
     attesa.replaceWith(err);
   }
 
-  async function sostituisciConSalvato(attesa) {
+  async function sostituisciConSalvato(attesa, live) {
     try {
       const r = await fetch(`/c/${app.dataset.conv}/ultimo`);
       if (!r.ok || r.status === 204) throw new Error("vuoto");
-      const html = await r.text();
-      const nuovo = nodo(html);
+      const nuovo = nodo(await r.text());
       if (!nuovo) throw new Error("vuoto");
+      const testoSalvato = nuovo.querySelector(".testo");
+      if (testoSalvato && !live.hidden) testoSalvato.replaceWith(live);
+      nuovo.classList.add("fermo");
       attesa.replaceWith(nuovo);
     } catch (e) {
       attesa.removeAttribute("aria-busy");
-      const nota = nodo('<p class="disc">Risposta ricevuta ma non riesco a caricarla formattata. Ricarica la pagina per vederla.</p>');
-      attesa.appendChild(nota);
+      attesa.querySelector(".extra-fonti")?.after(nodo('<p class="disc">Risposta ricevuta ma non riesco a caricare strumenti e note. Ricarica la pagina per vederli.</p>'));
     }
   }
 
