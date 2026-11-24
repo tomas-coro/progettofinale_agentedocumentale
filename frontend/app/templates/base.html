@@ -4,8 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>{% block titolo %}Dispensa{% endblock %}</title>
-<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<title>{% block titolo %}Gnam{% endblock %}</title>
+<meta name="theme-color" content="#2d6a3a">
+<link rel="icon" href="/static/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" href="/static/favicon.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <script>
 try {
   var t = localStorage.getItem("tema");
@@ -14,13 +17,15 @@ try {
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Young+Serif&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/htmx.min.js" defer></script>
 <script src="/static/markdown-it.min.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
+{% from "_mascotte.html" import mascotte %}
+<template id="tpl-mascotte">{{ mascotte() }}</template>
 {% block corpo %}{% endblock %}
 </body>
 </html>

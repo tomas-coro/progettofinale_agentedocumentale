@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% from "_icone.html" import icona %}
-{% block titolo %}{{ corrente.titolo if corrente and corrente.titolo else "Dispensa" }}{% endblock %}
+{% from "_mascotte.html" import mascotte %}
+{% block titolo %}{{ corrente.titolo if corrente and corrente.titolo else "Gnam" }}{% endblock %}
 {% block corpo %}
 <div class="app" id="app" data-drawer="closed" data-conv="{{ corrente.id if corrente else '' }}">
   <aside class="side" id="menu" aria-label="Menu delle conversazioni">
     <div class="side-top">
-      <div class="brand"><i>D</i>Dispensa</div>
+      <a class="brand" href="/" aria-label="Gnam, nuova conversazione"><i><img src="/static/logo-gnam.png" alt="" width="34" height="32"></i>Gnam</a>
       <a class="newbtn" href="/">{{ icona('plus') }}Nuova conversazione</a>
     </div>
     <div class="lbl">Conversazioni</div>
@@ -21,12 +22,16 @@
     <header class="mh">
       <button class="ic burger" type="button" id="apri-menu" aria-label="Apri il menu" aria-controls="menu">{{ icona('menu') }}</button>
       <h2>{{ corrente.titolo if corrente and corrente.titolo else "Nuova conversazione" }}</h2>
+      <span class="slot" id="slot">{{ mascotte("hap", "md") }}</span>
+      <a class="ic plus" href="/" aria-label="Nuova conversazione">{{ icona('plus') }}</a>
     </header>
+    <div class="carica" id="carica" hidden role="status">{{ mascotte("chew", "md") }}<span>Gnam rilegge la chat</span></div>
 
     <div class="msgs" id="msgs" role="log" aria-label="Conversazione" aria-live="off">
       {% for m in messaggi %}{% include "_messaggio.html" %}{% endfor %}
       {% if not messaggi %}
       <div class="empty" id="vuoto">
+        {{ mascotte("rest", "xl") }}
         <b>Cosa vuoi sapere sulla spesa?</b>
         <p>Chiedimi di prodotti, allergeni e linee guida sull'alimentazione.</p>
         <div class="esempi">

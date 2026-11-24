@@ -1,9 +1,10 @@
 {% from "_icone.html" import icona %}
+{% from "_mascotte.html" import mascotte %}
 {% if m.ruolo == "utente" %}
 <div class="u">{{ m.contenuto }}</div>
 {% elif m.errore %}
 <div class="err" role="alert">
-  {{ icona('avviso') }}
+  {{ mascotte("hmm", "md") }}
   <div><b>Non sono riuscito a rispondere</b><p>{{ m.contenuto }}</p></div>
 </div>
 {% else %}

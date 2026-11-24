@@ -19,6 +19,7 @@
   };
 
   let inCorso = false;
+  let inVolo = null;
 
   /* tema */
   const tema = document.getElementById("tema");
@@ -144,6 +145,12 @@
     t.innerHTML = htmlTesto.trim();
     return t.content.firstElementChild;
   }
+  function mascotte(stato, classe) {
+    const n = document.getElementById("tpl-mascotte").content.firstElementChild.cloneNode(true);
+    n.dataset.state = stato;
+    if (classe) n.classList.add(classe);
+    return n.outerHTML;
+  }
   function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
 
   async function assicuraConversazione() {
@@ -194,7 +201,7 @@
       mostrato += coda.slice(0, n);
       coda = coda.slice(n);
       disegna();
-      vaiInFondo(false);
+      if (el.isConnected) vaiInFondo(false);
       requestAnimationFrame(passo);
     }
     return {
@@ -230,18 +237,18 @@
     msgs.appendChild(utente);
 
     const attesa = nodo(
-      '<article class="a pending" aria-busy="true"><div class="sk" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<article class="a pending" aria-busy="true"><div class="att">' + mascotte("chew", "md") + '<span>Gnam sta cercando la risposta</span></div><div class="sk" aria-hidden="true"><i></i><i></i><i></i></div>' +
       '<div class="steps" role="status" aria-live="polite"></div>' +
       '<div class="testo" hidden></div><div class="extra-schede"></div><div class="extra-fonti"></div></article>'
     );
     msgs.appendChild(attesa);
     vaiInFondo(true);
 
-    const sk = attesa.querySelector(".sk"), passi = attesa.querySelector(".steps");
+    const sk = attesa.querySelector(".sk"), passi = attesa.querySelector(".steps"), att = attesa.querySelector(".att");
     const live = attesa.querySelector(".testo");
     const slot = { schede: attesa.querySelector(".extra-schede"), fonti: attesa.querySelector(".extra-fonti") };
     const scrittore = creaScrittore(live);
-    let errore = null, concluso = false, dopoIlTesto = Promise.resolve();
+    let errore = null, concluso = false, dopoIlTesto = Promise.resolve(), mia = null;
 
     function mostraDopoIlTesto(percorso, dati, dove) {
       dopoIlTesto = dopoIlTesto
@@ -251,16 +258,20 @@
           const t = document.createElement("template");
           t.innerHTML = html.trim();
           dove.append(t.content);
-          vaiInFondo(false);
+          if (dove.isConnected) vaiInFondo(false);
         })
         .catch((e) => console.error(e));
     }
 
     try {
       const id = await assicuraConversazione();
+      mia = id;
+      inVolo = { id, attesa };
+      aggiornaComposer();
       const corpo = new URLSearchParams({ messaggio: testo });
       const r = await fetch(`/c/${id}/invia`, { method: "POST", body: corpo });
       if (!r.ok || !r.body) throw new Error(`Risposta inattesa (${r.status}).`);
+      aggiornaElenco();
       const lettore = r.body.getReader(), dec = new TextDecoder();
       let buffer = "";
       for (;;) {
@@ -279,7 +290,7 @@
             const riga = [...passi.children].reverse().find((n) => n.dataset.nome === ev.dati.nome && n.classList.contains("run"));
             if (riga) { riga.classList.remove("run"); riga.classList.add(ev.dati.esito === "errore" ? "ko" : "done"); }
           } else if (ev.nome === "token") {
-            sk.hidden = true; passi.hidden = true; live.hidden = false;
+            sk.hidden = true; passi.hidden = true; att.hidden = true; live.hidden = false;
             scrittore.aggiungi(ev.dati.testo);
           } else if (ev.nome === "fonti") {
             if (Array.isArray(ev.dati) && ev.dati.length) mostraDopoIlTesto("/render/fonti", ev.dati, slot.fonti);
@@ -290,7 +301,7 @@
           } else if (ev.nome === "fine") {
             concluso = true;
           }
-          vaiInFondo(false);
+          if (attesa.isConnected) vaiInFondo(false);
         }
       }
       if (!concluso && !errore) errore = "La connessione si è interrotta prima della fine della risposta.";
@@ -306,27 +317,31 @@
       scrittore.senzaCursore();
       const finite = attesa.getAnimations({ subtree: true }).filter((an) => an.effect.getTiming().iterations !== Infinity);
       await Promise.allSettled(finite.map((an) => an.finished));
-      await sostituisciConSalvato(attesa, live);
+      if (attesa.isConnected) await sostituisciConSalvato(attesa, live, mia);
     }
+    inVolo = null;
     aggiornaElenco();
     inCorso = false;
     bottone.disabled = false;
-    campo.focus();
-    vaiInFondo(true);
+    aggiornaComposer();
+    if (!mia || app.dataset.conv === mia) {
+      campo.focus();
+      vaiInFondo(true);
+    }
   }
 
   function mostraErrore(attesa, messaggio, testo) {
     const err = nodo(
-      `<div class="err" role="alert">${ICONE.avviso}<div><b>Non sono riuscito a rispondere</b><p></p><button type="button">Riprova</button></div></div>`
+      `<div class="err" role="alert">${mascotte("hmm", "md")}<div><b>Non sono riuscito a rispondere</b><p></p><button type="button">Riprova</button></div></div>`
     );
     err.querySelector("p").textContent = messaggio;
     err.querySelector("button").addEventListener("click", () => { err.remove(); invia(testo); });
     attesa.replaceWith(err);
   }
 
-  async function sostituisciConSalvato(attesa, live) {
+  async function sostituisciConSalvato(attesa, live, id) {
     try {
-      const r = await fetch(`/c/${app.dataset.conv}/ultimo`);
+      const r = await fetch(`/c/${id}/ultimo`);
       if (!r.ok || r.status === 204) throw new Error("vuoto");
       const nuovo = nodo(await r.text());
       if (!nuovo) throw new Error("vuoto");
@@ -349,6 +364,92 @@
         titolo.textContent = attuale.textContent;
         document.title = attuale.textContent;
       }
+      segnaLive();
     });
   }
+  /* cambio conversazione senza ricaricare la pagina */
+  const RE_URL = /^\/(?:c\/([0-9a-f-]{36}))?$/i;
+  const slot = document.getElementById("slot");
+  const carica = document.getElementById("carica");
+  const titoloH = document.querySelector(".mh h2");
+  let tokenVai = 0, timerSlot = 0;
+
+  const pausa = (ms) => new Promise((risolvi) => setTimeout(risolvi, ms));
+
+  function segnaCorrente(id) {
+    document.querySelectorAll(".cv").forEach((cv) => {
+      const a = cv.querySelector(".tx");
+      if (a && a.getAttribute("href") === `/c/${id}`) cv.setAttribute("aria-current", "true");
+      else cv.removeAttribute("aria-current");
+    });
+  }
+  function segnaLive() {
+    document.querySelectorAll(".cv.live").forEach((cv) => cv.classList.remove("live"));
+    if (inVolo) document.querySelector(`.cv .tx[href="/c/${inVolo.id}"]`)?.closest(".cv")?.classList.add("live");
+  }
+  function aggiornaComposer() {
+    const altra = inVolo && inVolo.id !== (app.dataset.conv || "");
+    campo.placeholder = altra ? "Gnam sta rispondendo in un'altra conversazione" : "Scrivi una domanda";
+  }
+
+  async function vai(url, push) {
+    const id = (RE_URL.exec(url) || [])[1] || "";
+    apriMenu(false);
+    if (id === (app.dataset.conv || "")) return;
+    const mio = ++tokenVai;
+    chiudiRighe(null);
+    segnaCorrente(id);
+    msgs.classList.add("out");
+    titoloH.classList.add("out");
+    clearTimeout(timerSlot);
+    slot.classList.remove("on");
+    const lento = setTimeout(() => { if (mio === tokenVai) carica.hidden = false; }, 300);
+
+    let doc;
+    try {
+      const [r] = await Promise.all([fetch(url, { headers: { Accept: "text/html" } }), pausa(130)]);
+      if (!r.ok) throw new Error(`Risposta ${r.status}`);
+      doc = new DOMParser().parseFromString(await r.text(), "text/html");
+      if (!doc.getElementById("msgs")) throw new Error("Pagina senza conversazione");
+    } catch (e) {
+      clearTimeout(lento);
+      if (mio === tokenVai) location.href = url;
+      return;
+    }
+    clearTimeout(lento);
+    if (mio !== tokenVai) return;
+
+    const nuovi = [...doc.getElementById("msgs").children].map((n) => document.importNode(n, true));
+    nuovi.forEach((n, i) => {
+      if (!n.matches(".u, .a, .err")) return;
+      if (i >= nuovi.length - 4) { n.classList.add("st"); n.style.setProperty("--i", String(i - (nuovi.length - 4))); }
+      else n.classList.add("fermo");
+    });
+    msgs.replaceChildren(...nuovi);
+    titoloH.textContent = doc.querySelector(".mh h2").textContent;
+    document.title = doc.title;
+    app.dataset.conv = id;
+    if (push) history.pushState(null, "", url);
+    if (inVolo && inVolo.id === id) msgs.append(inVolo.attesa);
+    aggiornaComposer();
+
+    carica.hidden = true;
+    msgs.style.scrollBehavior = "auto";
+    msgs.scrollTop = msgs.scrollHeight;
+    requestAnimationFrame(() => { msgs.style.scrollBehavior = ""; });
+    msgs.classList.remove("out");
+    titoloH.classList.remove("out");
+    slot.classList.add("on");
+    timerSlot = setTimeout(() => slot.classList.remove("on"), 1100);
+    if (!mobile.matches) campo.focus();
+  }
+
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest("a[href]");
+    if (!a || !app.contains(a) || !RE_URL.test(a.getAttribute("href"))) return;
+    e.preventDefault();
+    vai(a.getAttribute("href"), true);
+  });
+  window.addEventListener("popstate", () => vai(location.pathname, false));
 })();
