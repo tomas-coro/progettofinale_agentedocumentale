@@ -64,12 +64,23 @@ Risposta `200`:
   "strumenti_usati": [
     {"nome": "verifica_allergeni", "argomenti": {"codice_a_barre": "800...", "allergeni": ["frutta a guscio"]}, "esito": "ok", "durata_ms": 412}
   ],
+  "schede_prodotto": [
+    {
+      "codice_a_barre": "8000000000000",
+      "nome": "Biscotti integrali",
+      "marca": "Esempio",
+      "nutriscore": "B",
+      "per_100g": {"energia_kcal": 430, "grassi": 15.0, "zuccheri": 18.0, "sale": 0.6},
+      "allergeni": [{"nome": "frutta a guscio", "esito": "assente"}]
+    }
+  ],
   "riassunto": null
 }
 ```
 
 - `esito` di uno strumento: `ok`, `vuoto` oppure `errore` (con campo `messaggio`).
 - `fonti` contiene solo fonti realmente presenti nei risultati di ricerca del turno.
+- `schede_prodotto` (proposta di Tomas, da approvare con Syria): prodotti citati nella risposta, con dati strutturati per mostrare Nutri-Score e allergeni come componenti grafici. Lista vuota se la risposta non cita prodotti. `nutriscore` vale `A`-`E` oppure `null`. `esito` di un allergene vale `contiene`, `tracce`, `assente` oppure `non_verificabile`: senza dati si usa sempre `non_verificabile`, mai `assente`.
 
 ### `POST /chat/stream`
 
@@ -81,6 +92,7 @@ Stessa richiesta, risposta `text/event-stream` (Server-Sent Events). Ogni evento
 | `strumento_fine` | `{"nome": "...", "esito": "ok", "durata_ms": 412}` | lo strumento ha finito |
 | `token` | `{"testo": "..."}` | frammento di risposta |
 | `fonti` | lista come in `/chat` | prima di `fine` |
+| `schede_prodotto` | lista come in `/chat` | prima di `fine`, solo se non vuota |
 | `fine` | `{"strumenti_usati": [...], "riassunto": null}` | risposta completa |
 | `errore` | `{"codice": "modello_non_raggiungibile", "messaggio": "..."}` | qualsiasi errore, ultimo evento |
 
@@ -121,7 +133,9 @@ Il titolo della conversazione è l'inizio del primo messaggio. Il back-end salva
 
 ## 4. Schema del database delle conversazioni
 
-- `conversazioni(id uuid, titolo text, creata_il timestamptz, aggiornata_il timestamptz)`
-- `messaggi(id uuid, conversazione_id uuid, ruolo text, contenuto text, fonti jsonb, strumenti jsonb, errore boolean, creato_il timestamptz)`
+- `conversazioni(id uuid, titolo text, riassunto text, creata_il timestamptz, aggiornata_il timestamptz)`
+- `messaggi(id uuid, conversazione_id uuid, ruolo text, contenuto text, fonti jsonb, strumenti jsonb, schede_prodotto jsonb, errore boolean, creato_il timestamptz)`
+
+`riassunto` è quello restituito dall'agente a ogni turno e rimandato nella richiesta successiva.
 
 `ruolo` vale `utente` oppure `assistente`.
