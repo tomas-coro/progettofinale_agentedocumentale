@@ -1,0 +1,6 @@
+[project]
+name = "agente-finto"
+version = "0.1.0"
+description = "Agente simulato che rispetta il contratto di docs/contratti.md, per sviluppare senza LM Studio"
+requires-python = ">=3.12"
+dependencies = ["fastapi>=0.115", "uvicorn>=0.30"]
