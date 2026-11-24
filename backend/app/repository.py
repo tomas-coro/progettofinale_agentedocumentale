@@ -28,6 +28,7 @@ class Repository(Protocol):
         errore: bool = False,
     ) -> dict: ...
     async def imposta_riassunto(self, conv_id: uuid.UUID, riassunto: str | None) -> None: ...
+    async def imposta_allergeni(self, conv_id: uuid.UUID, allergeni: list[str]) -> None: ...
 
 
 def _adesso() -> datetime:
@@ -53,6 +54,7 @@ class RepositoryMemoria:
             "id": uuid.uuid4(),
             "titolo": "",
             "riassunto": None,
+            "allergeni_utente": [],
             "creata_il": adesso,
             "aggiornata_il": adesso,
             "messaggi": [],
@@ -101,6 +103,9 @@ class RepositoryMemoria:
 
     async def imposta_riassunto(self, conv_id: uuid.UUID, riassunto: str | None) -> None:
         self.conversazioni[conv_id]["riassunto"] = riassunto
+
+    async def imposta_allergeni(self, conv_id: uuid.UUID, allergeni: list[str]) -> None:
+        self.conversazioni[conv_id]["allergeni_utente"] = list(allergeni)
 
 
 def _senza_messaggi(conv: dict) -> dict:
@@ -195,3 +200,9 @@ class RepositoryPostgres:
     async def imposta_riassunto(self, conv_id: uuid.UUID, riassunto: str | None) -> None:
         async with self.pool.connection() as conn:
             await conn.execute("UPDATE conversazioni SET riassunto = %s WHERE id = %s", (riassunto, conv_id))
+
+    async def imposta_allergeni(self, conv_id: uuid.UUID, allergeni: list[str]) -> None:
+        async with self.pool.connection() as conn:
+            await conn.execute(
+                "UPDATE conversazioni SET allergeni_utente = %s WHERE id = %s", (Jsonb(allergeni), conv_id)
+            )

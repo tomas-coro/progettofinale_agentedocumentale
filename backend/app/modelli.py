@@ -26,6 +26,7 @@ class Messaggio(BaseModel):
 
 class Conversazione(ConversazioneRiga):
     creata_il: datetime
+    allergeni_utente: list[str]
     messaggi: list[Messaggio]
 
 

@@ -64,7 +64,7 @@ def test_invio_messaggio_salva_tutto(client, agente_finto):
     assert assistente["schede_prodotto"] == [SCHEDA]
     assert assistente["strumenti"] == [USO]
     assert assistente["errore"] is False
-    assert richieste[0] == {"messaggio": "Quanto zucchero?", "cronologia": [], "riassunto": None}
+    assert richieste[0] == {"messaggio": "Quanto zucchero?", "cronologia": [], "riassunto": None, "allergeni_utente": []}
 
 
 def test_secondo_turno_manda_cronologia_e_riassunto(client, agente_finto):
@@ -117,3 +117,60 @@ def test_agente_spento_da_errore_leggibile(client):
 def test_stato(client, agente_finto):
     dati = client.get("/api/stato").json()
     assert dati["backend"] == "ok" and dati["database"] == "ok" and dati["agente"] == "ok"
+
+
+def eventi_con_allergeni(allergeni):
+    eventi = eventi_ok()
+    eventi[-1] = ("fine", {"strumenti_usati": [USO], "riassunto": None, "allergeni_utente": allergeni})
+    return eventi
+
+
+def test_allergeni_salvati_e_rimandati_al_turno_dopo(client, agente_finto):
+    richieste, risposta = agente_finto
+    conv_id = client.post("/api/chat").json()["id"]
+    risposta["eventi"] = eventi_con_allergeni(["frutta a guscio"])
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "Sono allergico alla frutta a guscio"})
+    assert client.get(f"/api/chat/{conv_id}").json()["allergeni_utente"] == ["frutta a guscio"]
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "e i biscotti?"})
+    assert richieste[0]["allergeni_utente"] == []
+    assert richieste[1]["allergeni_utente"] == ["frutta a guscio"]
+
+
+def test_allergeni_ritirati_dall_agente_vengono_aggiornati(client, agente_finto):
+    _, risposta = agente_finto
+    conv_id = client.post("/api/chat").json()["id"]
+    risposta["eventi"] = eventi_con_allergeni(["latte", "uova"])
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "uno"})
+    risposta["eventi"] = eventi_con_allergeni(["uova"])
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "due"})
+    assert client.get(f"/api/chat/{conv_id}").json()["allergeni_utente"] == ["uova"]
+
+
+def test_fine_senza_allergeni_non_cancella_quelli_salvati(client, agente_finto):
+    _, risposta = agente_finto
+    conv_id = client.post("/api/chat").json()["id"]
+    risposta["eventi"] = eventi_con_allergeni(["latte"])
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "uno"})
+    risposta["eventi"] = eventi_ok()
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "due"})
+    assert client.get(f"/api/chat/{conv_id}").json()["allergeni_utente"] == ["latte"]
+
+
+def test_allergeni_non_validi_nel_fine_vengono_ignorati(client, agente_finto):
+    _, risposta = agente_finto
+    conv_id = client.post("/api/chat").json()["id"]
+    risposta["eventi"] = eventi_con_allergeni(["latte"])
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "uno"})
+    risposta["eventi"] = eventi_con_allergeni("latte")
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "due"})
+    assert client.get(f"/api/chat/{conv_id}").json()["allergeni_utente"] == ["latte"]
+
+
+def test_errore_non_tocca_gli_allergeni(client, agente_finto):
+    _, risposta = agente_finto
+    conv_id = client.post("/api/chat").json()["id"]
+    risposta["eventi"] = eventi_con_allergeni(["latte"])
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "uno"})
+    risposta["eventi"] = [("errore", {"codice": "errore_interno", "messaggio": "ko"})]
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "due"})
+    assert client.get(f"/api/chat/{conv_id}").json()["allergeni_utente"] == ["latte"]

@@ -2,9 +2,12 @@ CREATE TABLE IF NOT EXISTS conversazioni (
     id uuid PRIMARY KEY,
     titolo text NOT NULL DEFAULT '',
     riassunto text,
+    allergeni_utente jsonb NOT NULL DEFAULT '[]',
     creata_il timestamptz NOT NULL DEFAULT now(),
     aggiornata_il timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE conversazioni ADD COLUMN IF NOT EXISTS allergeni_utente jsonb NOT NULL DEFAULT '[]';
 
 CREATE TABLE IF NOT EXISTS messaggi (
     id uuid PRIMARY KEY,

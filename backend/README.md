@@ -20,7 +20,7 @@ Elenco completo di percorsi, formati ed errori: `docs/contratti.md` (sezione 3).
 | `app/agente.py` | client dell'agente e lettura degli eventi SSE |
 | `app/modelli.py` | modelli Pydantic di richieste e risposte |
 | `app/config.py` | variabili d'ambiente |
-| `schema.sql` | schema del database (senza migrazioni) |
+| `schema.sql` | schema del database (senza Alembic: le colonne aggiunte dopo hanno un `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, così i database esistenti si aggiornano da soli) |
 
 ## Configurazione
 

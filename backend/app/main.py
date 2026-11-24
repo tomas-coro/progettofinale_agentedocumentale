@@ -100,6 +100,7 @@ async def invia(
         "messaggio": testo,
         "cronologia": cronologia_per_agente(conv["messaggi"]),
         "riassunto": conv["riassunto"],
+        "allergeni_utente": conv["allergeni_utente"],
     }
     await r.aggiungi_messaggio(conv_id, "utente", testo)
     return StreamingResponse(
@@ -153,6 +154,9 @@ async def _salva(r, conv_id, token, fonti, schede, fine, errore) -> None:
     )
     if "riassunto" in fine:
         await r.imposta_riassunto(conv_id, fine["riassunto"])
+    allergeni = fine.get("allergeni_utente")
+    if isinstance(allergeni, list) and all(isinstance(a, str) for a in allergeni):
+        await r.imposta_allergeni(conv_id, allergeni)
 
 
 @app.get("/api/stato")

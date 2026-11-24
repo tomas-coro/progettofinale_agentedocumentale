@@ -139,6 +139,8 @@ Il front-end conosce solo questa API. La documentazione OpenAPI generata (`/docs
 
 Errori generati dal back-end stesso (stesso formato dell'evento `errore`, salvati come messaggio di errore): `agente_non_raggiungibile`, `agente_timeout`, `agente_errore`, `flusso_interrotto` (l'agente chiude senza `fine`), `interrotto` (il browser chiude la connessione).
 
+`GET /api/chat/{id}` restituisce anche `allergeni_utente` (lista di stringhe, vuota se l'utente non ne ha dichiarati): l'interfaccia può mostrare gli allergeni ricordati. Il back-end li rimanda all'agente a ogni turno e li sostituisce con quelli restituiti nell'evento `fine`. Se `fine` non contiene il campo, o non è una lista di stringhe, i valori salvati restano com'erano; un errore dell'agente non li modifica.
+
 Il titolo della conversazione è l'inizio del primo messaggio (60 caratteri al massimo). Il back-end salva il messaggio dell'utente prima di chiamare l'agente e quello dell'assistente (con fonti e strumenti) a flusso concluso. Se l'agente fallisce, salva un messaggio di errore nella conversazione.
 
 ## 4. Schema del database delle conversazioni
