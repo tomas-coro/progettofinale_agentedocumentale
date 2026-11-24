@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!--
+  viewer-template.html · scocca del visualizzatore di direzioni (skill `mockup`)
+  ─────────────────────────────────────────────────────────────────────────────
+  SCOCCA FISSA, CONTENUTO VARIABILE.
+  La skill sostituisce SOLO il contenuto di <div id="panels"> con i 3/4 pannelli
+  reali. Ogni direzione è un <section class="dir-panel" data-name data-mood data-why>
+  che contiene SOLO il design di anteprima: la barra-titolo (nome+mood) e la riga
+  "perché" sono disegnate automaticamente dallo script qui sotto.
+  I chip in #chips sono generati automaticamente, uno per pannello.
+  NON modificare la scocca o lo script: cambia solo #panels (e <title>).
+-->
+<title>Gnam · scontrino v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;1,6..96,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14171e; --ink-2:#1b1f28; --ink-3:#232936;
+    --line:#323a4a; --bone:#e9e4d8; --bone-dim:#a39e93;
+    --brass:#e0a96d; --brass-deep:#b9824a; --ok:#7fb59a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(1200px 600px at 80% -10%, #1d2230 0, transparent 60%), var(--ink);
+    color:var(--bone); font-family:"Hanken Grotesk",sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.035;z-index:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .wrap{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:24px 18px 64px}
+
+  header.top{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:18px}
+  .eyebrow{font-size:.7rem;letter-spacing:.28em;text-transform:uppercase;color:var(--brass);font-weight:700}
+  h1{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:clamp(1.4rem,4vw,2rem);margin:.35rem 0 0;letter-spacing:-.015em}
+  .lead{color:var(--bone-dim);font-size:.9rem;margin:.45rem 0 0;max-width:52ch}
+
+  /* chip bar */
+  #chips{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}
+  #chips button{
+    font:inherit;font-weight:600;font-size:.84rem;color:var(--bone-dim);
+    background:var(--ink-2);border:1px solid var(--line);border-radius:11px;
+    padding:10px 15px;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:8px;
+    transition:color .15s ease, background .15s ease, border-color .15s ease;
+  }
+  #chips button:hover{color:var(--bone)}
+  #chips button[aria-pressed="true"]{border-color:var(--brass);color:var(--bone);background:var(--ink-3)}
+  #chips button .swatch{width:11px;height:11px;border-radius:4px;background:var(--brass);flex:none}
+
+  /* palco */
+  #stage{position:relative}
+  .dir-panel[hidden]{display:none}
+  .dir-panel{animation:fade .28s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .dir-card{background:var(--ink-2);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .dir-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid var(--line)}
+  .dir-name{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:1.1rem;line-height:1.15}
+  .dir-mood{font-size:.74rem;color:var(--bone-dim);margin-top:2px}
+  .dir-tag{font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700;padding:5px 9px;border-radius:99px;white-space:nowrap;background:var(--ink-3);color:var(--bone-dim);border:1px solid var(--line)}
+  .dir-tag[data-role="Attuale"]{background:rgba(224,169,109,.16);color:var(--brass);border-color:var(--brass-deep)}
+  .dir-tag[data-role="Variante +"]{background:rgba(127,181,154,.14);color:var(--ok);border-color:#3f5a4f}
+  .dir-body{padding:20px 18px}
+  .dir-why{display:flex;gap:9px;align-items:flex-start;padding:13px 18px;border-top:1px solid var(--line);background:rgba(255,255,255,.015);font-size:.82rem;color:var(--bone-dim)}
+  .dir-why b{color:var(--bone);font-weight:600}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+
+  /* ───────── stili di esempio dei pannelli (la skill li sostituisce) ───────── */
+  .demo-nav{display:flex;gap:8px;align-items:center;font-size:.7rem;color:var(--bone-dim);margin-bottom:14px}
+  .demo-dot{width:8px;height:8px;border-radius:99px;background:var(--line)}
+  .demo-h{margin:0 0 8px;line-height:1.05}
+  .demo-p{margin:0 0 16px;font-size:.86rem;color:var(--bone-dim)}
+  .demo-btn{font:inherit;font-weight:700;font-size:.82rem;border:0;border-radius:9px;padding:11px 16px;min-height:44px;cursor:pointer;transition:transform .12s ease, filter .12s ease}
+  .demo-btn:hover{transform:translateY(-2px);filter:brightness(1.07)}
+  .t-edit .demo-h{font-family:"Bodoni Moda",serif;font-weight:500;font-size:1.7rem;color:#f1ece1}
+  .t-edit .demo-btn{background:#e9e4d8;color:#181818}
+  .t-retro{background:linear-gradient(180deg,#241a12,#1b1f28);margin:-20px -18px;padding:20px 18px;border-radius:0}
+  .t-retro .demo-h{font-family:"Bodoni Moda",serif;font-style:italic;font-weight:500;font-size:1.7rem;color:#f0c98a}
+  .t-retro .demo-btn{background:#d98b3f;color:#1a1206}
+  .t-tech .demo-h{font-family:"Hanken Grotesk";font-weight:700;letter-spacing:-.02em;font-size:1.6rem;color:#dfe7f2}
+  .t-tech .demo-btn{background:#5b7fb0;color:#0c1118}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="eyebrow">Direzioni a confronto</div>
+    <h1 id="mockTitle">Gnam · scontrino v2</h1>
+    <p class="lead">Tocca un nome in alto per cambiare direzione. Ogni tile mostra l'estetica, un'interazione viva e il <b>perché</b>.</p>
+  </header>
+
+  <nav id="chips" role="tablist" aria-label="Direzioni"></nav>
+
+  <main id="stage">
+    <div id="panels">
+<style>
+.st{--ac:#2d6a3a;--face:#fff;--leaf:#8cc27c;--leafv:#3f7a45;--crumb:#c9a06b}
+.st.v-libro{--face:#2d6a3a}
+.mx-hero{display:grid;grid-template-columns:minmax(0,210px) 1fr;gap:20px;align-items:center;background:#f4f0e6;color:#1b241d;border-radius:14px;padding:20px;border:1px solid #d8d2c0}
+.mx-big svg{width:100%;height:auto;display:block;max-height:200px;overflow:visible}
+.mx-ctl{display:grid;gap:12px;min-width:0}
+.mx-states{display:flex;flex-wrap:wrap;gap:6px}
+.mx-states button,.mx-ask{font:600 .82rem "Hanken Grotesk",sans-serif;min-height:44px;padding:0 14px;border-radius:10px;cursor:pointer;border:1px solid #d8d2c0;background:#fff;color:#1b241d}
+.mx-states button[aria-pressed="true"]{background:#2d6a3a;border-color:#2d6a3a;color:#fff}
+.mx-ask{background:#2d6a3a;border-color:#2d6a3a;color:#fff;justify-self:start}
+.mx-ask:hover,.mx-states button:hover{filter:brightness(.96)}
+.mx-say{margin:0;font-size:.86rem;color:#4a5648;min-height:2.6em}
+.mx-lab{font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:#5c685f}
+.mx-places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.mx-pl{background:#f4f0e6;color:#1b241d;border:1px solid #d8d2c0;border-radius:12px;padding:12px;display:grid;gap:8px;align-content:start}
+.mx-pl .row{display:flex;gap:10px;align-items:center}
+.mx-pl svg{width:46px;height:auto;flex:none;overflow:visible}
+.mx-pl.big svg{width:72px}
+.mx-pl p{margin:0;font-size:.8rem;line-height:1.35}
+.mx-note{font-size:.76rem;color:var(--bone-dim);margin:10px 2px 0}
+@media (max-width:620px){.mx-hero{grid-template-columns:1fr}.mx-big{max-width:170px}.mx-places{grid-template-columns:1fr}}
+
+.fc{display:none}
+[data-state="rest"] .f-rest,[data-state="chew"] .f-chew,[data-state="hap"] .f-hap,[data-state="hmm"] .f-hmm{display:inline}
+.eye{fill:var(--face);transform-box:fill-box;transform-origin:center}
+.ln{fill:none;stroke:var(--face);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.ln.thin{stroke-width:2.4}
+.mfill{fill:var(--face)}
+.body{fill:var(--ac)}
+.f-rest .eye{animation:blink 4.2s infinite}
+.mouth{fill:var(--face);transform-box:fill-box;transform-origin:50% 15%;animation:chew .42s ease-in-out infinite}
+.cr{fill:var(--crumb);animation:crumb .8s linear infinite}
+.cr.c2{animation-delay:.27s}.cr.c3{animation-delay:.5s}
+.bob{transform-box:fill-box;transform-origin:50% 100%}
+[data-state="rest"] .bob{animation:float 3.6s ease-in-out infinite}
+[data-state="chew"] .bob{animation:squash .42s ease-in-out infinite}
+[data-state="hap"] .bob{animation:hop .6s ease-out infinite}
+[data-state="hmm"] .bob{animation:tilt 2.4s ease-in-out infinite}
+.pivot{transform-origin:0 0}
+[data-state="rest"] .leafg{animation:sway 3.6s ease-in-out infinite}
+[data-state="chew"] .leafg{animation:sway .42s ease-in-out infinite}
+[data-state="hap"] .leafg{animation:sway .3s ease-in-out infinite}
+[data-state="hmm"] .leafg{transform:rotate(40deg)}
+.leaf{fill:var(--leaf)}
+.leafv{fill:none;stroke:var(--leafv);stroke-width:1.6;stroke-linecap:round}
+.pg{fill:#fff;stroke:var(--ac);stroke-width:3;stroke-linejoin:round}
+.cov{fill:var(--ac)}
+[data-state="chew"] .pgl{animation:jawl .42s ease-in-out infinite}
+[data-state="chew"] .pgr{animation:jawr .42s ease-in-out infinite}
+[data-state="hap"] .pgl{transform:rotate(-5deg)}
+[data-state="hap"] .pgr{transform:rotate(5deg)}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes chew{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+@keyframes crumb{0%{transform:translateY(-3px);opacity:0}25%{opacity:1}100%{transform:translateY(11px);opacity:0}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3%)}}
+@keyframes squash{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,.94)}}
+@keyframes hop{0%{transform:translateY(0)}35%{transform:translateY(-9%) rotate(-3deg)}70%{transform:translateY(0) rotate(2deg)}100%{transform:translateY(0)}}
+@keyframes tilt{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(3deg)}}
+@keyframes sway{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(10deg)}}
+@keyframes jawl{0%,100%{transform:rotate(0)}50%{transform:rotate(-9deg)}}
+@keyframes jawr{0%,100%{transform:rotate(0)}50%{transform:rotate(9deg)}}
+@media (prefers-reduced-motion:reduce){.mouth{transform:none;animation:none}.cr{animation:none;opacity:0}}
+</style><style>
+.sc-stage{border-radius:14px;padding:26px 14px 34px;display:grid;justify-items:center;gap:14px;overflow:hidden;position:relative}
+.sc-btn{font:600 .82rem "Hanken Grotesk",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;cursor:pointer;border:1px solid var(--line);background:var(--ink-3);color:var(--bone)}
+.sc-btn:hover{border-color:var(--brass)}
+.sc-note{font-size:.76rem;color:var(--bone-dim);margin:10px 2px 0}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.slot{overflow:hidden;width:100%;display:flex;justify-content:center;padding-bottom:18px}
+.rc{position:relative;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px;line-height:1.55;color:#1c1c18;width:100%}
+.rc .row{display:flex;gap:6px;align-items:baseline}
+.rc .row i{flex:1;border-bottom:2px dotted currentColor;opacity:.4;transform:translateY(-3px)}
+.rc .row.sub{padding-left:14px;font-size:11.5px;opacity:.85}
+.rc .dash{border-top:2px dashed currentColor;opacity:.45;margin:10px 0}
+.rc .cap{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.rc h3{font:600 1.15rem/1.15 "Fredoka",sans-serif;margin:4px 0 2px;letter-spacing:.01em}
+.rc .c{text-align:center}
+.rc small{font-size:10.5px;opacity:.75;display:block}
+.bar{height:34px;margin-top:8px;background:repeating-linear-gradient(90deg,#1c1c18 0 2px,transparent 2px 4px,#1c1c18 4px 5px,transparent 5px 8px,#1c1c18 8px 11px,transparent 11px 12px)}
+.edge{position:absolute;left:0;right:0;height:16px;bottom:-16px;background:linear-gradient(-45deg,transparent 8px,var(--paper) 0),linear-gradient(45deg,transparent 8px,var(--paper) 0);background-size:16px 16px;background-position:left bottom}
+.yes{background:#1c1c18;color:#fbfbf8;padding:0 6px;font-weight:600}
+.nv{border:2px dashed currentColor;padding:0 5px;font-weight:600}
+
+.s1 .sc-stage{background:#e9e6dc;background-image:repeating-linear-gradient(0deg,transparent 0 23px,rgba(0,0,0,.03) 23px 24px)}
+.s1 .slit{width:min(340px,100%);height:7px;border-radius:99px;background:#2b2b27;box-shadow:inset 0 2px 3px #000}
+.s1{--paper:#fbfbf8}
+.s1 .rc{background:var(--paper);padding:20px 18px 14px;max-width:310px}
+.s1 .slot{max-width:340px;margin-top:-14px}
+.s1 .go .rc,.s1 .rc.go{animation:out1 2.2s steps(22) both}
+@keyframes out1{from{transform:translateY(-102%)}to{transform:none}}
+
+.s2 .sc-stage{background:#12301a;background-image:radial-gradient(circle at 20% 0,#1d4a28 0,transparent 55%)}
+.s2{--paper:#f7f0dd}
+.s2 .slit{width:min(300px,100%);height:9px;border-radius:99px;background:#0a1d10;box-shadow:inset 0 2px 4px #000,0 1px 0 #2b5a38}
+.s2 .slot{max-width:360px;margin-top:-14px}
+.s2 .rc{background:var(--paper);padding:18px 18px 12px;max-width:330px;transform:rotate(-1.2deg);box-shadow:0 10px 0 -6px rgba(0,0,0,.18);animation:out2 1.6s cubic-bezier(.2,.8,.25,1) both}
+@keyframes out2{from{transform:translateY(-102%) rotate(-1.2deg)}to{transform:rotate(-1.2deg)}}
+.s2 .grid{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid #1c1c18}
+.s2 .grid div{padding:6px 4px;text-align:center;border-right:2px dashed rgba(28,28,24,.35);border-bottom:2px dashed rgba(28,28,24,.35)}
+.s2 .grid div:nth-child(4n){border-right:0}.s2 .grid div:nth-last-child(-n+4){border-bottom:0}
+.s2 .grid b{display:block;font-size:15px}.s2 .grid span{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;opacity:.7}
+.s2 .stamp{position:absolute;right:6px;top:92px;border:3px solid #b3261e;color:#b3261e;border-radius:6px;padding:3px 10px;font:600 15px/1.1 "Fredoka",sans-serif;letter-spacing:.06em;text-transform:uppercase;transform:rotate(-9deg);background:rgba(247,240,221,.55);mix-blend-mode:multiply;animation:thump .35s ease-out 1.7s both;text-align:center}
+@keyframes thump{from{transform:rotate(-9deg) scale(2.2);opacity:0}to{transform:rotate(-9deg) scale(1);opacity:1}}
+.s2 .chk{display:flex;gap:8px;align-items:center}
+.s2 .box{width:15px;height:15px;border:2px solid #1c1c18;display:grid;place-items:center;font-size:12px;line-height:1;flex:none}
+
+.s3 .sc-stage{background:#f1efe6;background-image:radial-gradient(#d9d5c5 1px,transparent 1px);background-size:14px 14px}
+.s3{--paper:#fff}
+.s3 .rc{background:var(--paper);padding:18px 16px 12px;max-width:380px;box-shadow:0 1px 0 #cfcab8,0 8px 18px -10px rgba(0,0,0,.35)}
+.s3 .slot{overflow:visible;max-width:380px}
+.s3 .tab{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:4px 8px;align-items:baseline}
+.s3 .tab .h{font-weight:600;font-size:10.5px;letter-spacing:.03em;text-transform:uppercase}
+.s3 .tab .n{text-align:right}
+.s3 .tab .win{background:#d7ead0;font-weight:600;padding:0 3px}
+.s3 .ty{overflow:hidden;white-space:nowrap;animation:type 1s steps(34) both;animation-delay:calc(var(--i)*.38s)}
+@keyframes type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.s3 .tot{border-top:3px double #1c1c18;margin-top:8px;padding-top:6px;display:flex;justify-content:space-between;font-weight:600;font-size:14px}
+@media (prefers-reduced-motion:reduce){.s2 .stamp,.s3 .ty,.s1 .rc,.s2 .rc{animation:none}}
+</style><style>
+.ap{--bg:#f6f3ea;--sur:#fffdf8;--ink:#1c2a20;--dim:#5b695f;--line:#dcd6c5;--acc:#2d6a3a;--soft:#e3ecda;
+  display:grid;grid-template-columns:minmax(0,1fr) 290px;background:var(--bg);color:var(--ink);font:400 14px/1.5 "Montserrat",sans-serif;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ap.one{grid-template-columns:minmax(0,1fr)}
+.ap-chat{padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.ap-m{display:flex;gap:10px;min-width:0}
+.ap-u{justify-content:flex-end}
+.ap-u .b{background:var(--acc);color:#fff;padding:10px 14px;border-radius:14px 14px 3px 14px;max-width:84%}
+.ap-g .b{background:var(--sur);border:1px solid var(--line);padding:12px 14px;border-radius:3px 14px 14px 14px;max-width:92%;min-width:0;position:relative}
+.ap-g .b p{margin:0 0 8px}.ap-g .b p:last-child{margin:0}
+.ap .av{flex:none;width:36px}
+.ap .av svg{width:36px;height:auto;display:block;overflow:visible}
+.ap .cit{display:inline-block;font:600 .72rem "IBM Plex Mono",monospace;padding:1px 6px;border-radius:6px;background:var(--soft);color:var(--acc)}
+.ap-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.76rem}
+.ap-chips .lab{color:var(--dim);font-weight:600}
+.ap-chips .chip{display:inline-flex;gap:4px;align-items:center;padding:3px 10px;border-radius:99px;background:var(--soft);border:1px solid var(--acc);font-weight:600}
+.ap-mar{border-left:1px solid var(--line);padding:16px 14px 26px;background:linear-gradient(var(--bg),var(--bg)) padding-box;background-image:repeating-linear-gradient(transparent 0 27px,#e6e0cf 27px 28px);background-color:var(--bg);display:flex;flex-direction:column;gap:12px;align-items:center;position:relative}
+.ap-mar .ph{font:600 1rem "Fredoka",sans-serif;align-self:flex-start}
+.ap-mar .led{position:absolute;right:16px;top:19px;width:8px;height:8px;border-radius:99px;background:#9bb09f}
+.slit2{width:100%;height:8px;border-radius:99px;background:#26352a;box-shadow:inset 0 2px 3px #000,0 1px 0 #fff}
+.slot2{width:100%;overflow:hidden;padding:0 8px 30px;margin-top:-12px}
+.rt{filter:drop-shadow(0 7px 5px rgba(70,55,30,.25))}
+.paper2{position:relative;color:#1f1f22;font:400 11.5px/1.55 "IBM Plex Mono",ui-monospace,monospace;padding:18px 16px 12px;
+  background:linear-gradient(90deg,rgba(120,100,50,.10),transparent 7%,transparent 93%,rgba(120,100,50,.10)),#fbfaf3;text-shadow:0 0 .5px rgba(0,0,0,.45)}
+.paper2::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.07;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.paper2 .zz{position:absolute;left:0;right:0;height:12px;bottom:-12px;background:linear-gradient(-45deg,transparent 6px,#fbfaf3 0),linear-gradient(45deg,transparent 6px,#fbfaf3 0);background-size:12px 12px;background-position:left bottom}
+.paper2 .zt{bottom:auto;top:-12px;transform:rotate(180deg)}
+.paper2 .c{text-align:center}
+.paper2 .logo{display:block;margin:0 auto 4px;width:44px;color:#1f1f22}
+.paper2 .brand{font:600 22px/1 "Fredoka",sans-serif;letter-spacing:.28em;text-align:center;padding-left:.28em}
+.paper2 .cap{font-size:10px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+.paper2 .row{display:flex;gap:5px;align-items:baseline}
+.paper2 .row i{flex:1;border-bottom:1.5px dotted currentColor;opacity:.4;transform:translateY(-3px)}
+.paper2 .row.sub{padding-left:10px;font-size:10.5px;opacity:.85}
+.paper2 .dash{border-top:1.5px dashed currentColor;opacity:.45;margin:8px 0}
+.paper2 .dbl{border-top:3px double currentColor;opacity:.55;margin:8px 0}
+.paper2 .fade{opacity:.5}
+.paper2 .sm{font-size:10px;line-height:1.4}
+.paper2 .yes{background:#1f1f22;color:#fbfaf3;padding:0 5px;font-weight:600;text-shadow:none}
+.paper2 .nv{border:1.5px dashed currentColor;padding:0 4px;font-weight:600}
+.paper2 .star{text-align:center;letter-spacing:.08em;font-weight:600;font-size:10.5px}
+.paper2 .codes{display:flex;gap:10px;align-items:center;margin-top:6px}
+.paper2 .codes svg{width:62px;height:62px;flex:none;shape-rendering:crispEdges}
+.paper2 .bars{flex:1;height:44px;background:repeating-linear-gradient(90deg,#1f1f22 0 1px,transparent 1px 3px,#1f1f22 3px 5px,transparent 5px 6px,#1f1f22 6px 9px,transparent 9px 11px)}
+.paper2 .ean{font-size:9.5px;letter-spacing:.2em;text-align:center;margin-top:2px}
+.prn{animation:print2 2.8s steps(46) both}
+@keyframes print2{from{transform:translateY(-102%)}to{transform:none}}
+.ap [data-led]{animation:led .5s steps(2) 6 both}
+@keyframes led{0%{background:#37c26a}100%{background:#9bb09f}}
+.s1o .sc-stage{background:#e9e6dc;padding:20px 14px 30px;border-radius:0}
+.ap-in{display:none}
+.ap.one .ap-in{display:block}
+.fold-btn{font:600 .8rem "Montserrat",sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--acc);background:var(--sur);color:var(--acc);cursor:pointer;width:100%}
+.fold-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s ease}
+.fold-body>div{overflow:hidden}
+.fold.open .fold-body{grid-template-rows:1fr}
+.fold-sep{height:12px;margin:6px -16px;background:linear-gradient(-45deg,transparent 6px,rgba(31,31,34,.12) 0),linear-gradient(45deg,transparent 6px,rgba(31,31,34,.12) 0);background-size:12px 12px;opacity:.7}
+.stack{display:grid;gap:12px;justify-items:center}
+@media (max-width:700px){.ap{grid-template-columns:minmax(0,1fr)}.ap-mar{border-left:0;border-top:1px solid var(--line)}}
+@media (prefers-reduced-motion:reduce){.prn,.ap [data-led],.fold-body{animation:none;transition:none}}
+</style>
+<section class="dir-panel" data-name="Carta termica (attuale)" data-mood="la versione scelta, piatta · messa nell'app per confronto" data-why="Serve a vedere dove lo scontrino «sembra finto» una volta dentro l'app: carta piatta, nessun dettaglio da cassa." data-role="Attuale"></section>
+<section class="dir-panel" data-name="Termica realistica" data-mood="carta con grana + inchiostro sbiadito + logo, QR, codice a barre · alla cassa vera, nel margine del Quaderno" data-why="Ha tutto quello che ha uno scontrino vero (logo, riga d'intestazione, avvisi, fonti, QR) e vive nel margine a righe del Quaderno, quindi si legge come parte dell'app." data-role="Variante +" hidden></section>
+<section class="dir-panel" data-name="Esce dal fumetto" data-mood="scontrino in linea nella chat · come un biglietto che esce dalla risposta" data-why="La scheda appartiene alla risposta di Gnam: si vede anche senza margine laterale, quindi è la stessa su telefono e su schermo largo." data-role="" hidden></section>
+<section class="dir-panel" data-name="Scontrino ripiegato" data-mood="verdetto in alto, dettagli che si srotolano · alla ricevuta piegata nel portafoglio" data-why="Mette per primo l'avviso allergeni, la cosa che conta, e nasconde i valori finché non servono: regge anche molti prodotti nella stessa chat." data-role="" hidden></section>
+<script>
+(function(){
+const BUB="M10 3h44a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H30L17 57V45h-7a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8z";
+function faces(cx,cy,s,only){
+  const all={
+   rest:'<g class="fc f-rest"><circle class="eye" cx="-9" cy="-4" r="3.4"/><circle class="eye" cx="9" cy="-4" r="3.4"/><path class="ln" d="M-11 6q11 8 22 0"/></g>',
+   chew:'<g class="fc f-chew"><circle class="eye" cx="-9" cy="-4" r="3.4"/><circle class="eye" cx="9" cy="-4" r="3.4"/><ellipse class="mouth" cx="0" cy="7" rx="7" ry="6"/><circle class="cr c1" cx="-5" cy="14" r="1.6"/><circle class="cr c2" cx="5" cy="14" r="1.3"/><circle class="cr c3" cx="0" cy="14" r="1.1"/></g>',
+   hap:'<g class="fc f-hap"><path class="ln" d="M-13 -3q4-6 8 0M5 -3q4-6 8 0"/><path class="mfill" d="M-10 4h20q0 11-10 11t-10-11z"/></g>',
+   hmm:'<g class="fc f-hmm"><circle class="eye" cx="-9" cy="-4" r="3.4"/><circle class="eye" cx="9" cy="-4" r="3.4"/><path class="ln thin" d="M-14 -11l9 -2M5 -14l9 3"/><path class="ln" d="M-10 9q2.5-4 5 0t5 0t5 0"/></g>'};
+  const keys=only||['rest','chew','hap','hmm'];
+  return `<g transform="translate(${cx} ${cy}) scale(${s})">${keys.map(k=>all[k]).join('')}</g>`;
+}
+const SV={
+ att:()=>`<svg viewBox="0 0 64 60" aria-hidden="true"><g class="bob"><path class="body" d="${BUB}"/>${faces(32,22,1,['rest'])}</g></svg>`,
+ mas:()=>`<svg viewBox="0 -22 64 82" aria-hidden="true"><g class="bob"><path class="body" d="${BUB}"/>${faces(32,22,1)}<g transform="translate(30 3)"><g class="pivot leafg"><path class="leaf" d="M0 1C-2-10 6-19 19-19C20-7 12 1 0 1Z"/><path class="leafv" d="M0 0Q8-7 16-15"/></g></g></g></svg>`,
+ lib:()=>`<svg viewBox="0 0 80 68" aria-hidden="true"><g class="bob"><path class="cov" d="M2 50C14 45 31 47 40 56C49 47 66 45 78 50V56C66 52 49 54 40 64C31 54 14 52 2 56Z"/><g transform="translate(40 58)"><g class="pivot pgl"><path class="pg" d="M0-46C-9-56-26-55-35-50V-6C-25-10-9-8 0 0Z"/></g><g class="pivot pgr"><path class="pg" d="M0-46C9-56 26-55 35-50V-6C25-10 9-8 0 0Z"/></g></g>${faces(40,30,1)}</g></svg>`,
+ fog:()=>`<svg viewBox="0 0 64 72" aria-hidden="true"><g class="bob"><path class="ln" style="stroke:var(--ac);stroke-width:4" d="M32 64V70"/><path class="body" d="M32 3C55 10 61 38 32 66C3 38 9 10 32 3Z"/>${faces(32,30,1)}</g></svg>`
+};
+const secs=document.querySelectorAll('#panels > section.dir-panel');
+function qr(){let s=7,o='';const N=21,cell=(x,y)=>{s=(s*1103515245+12345+x*31+y*17)&0x7fffffff;return (s>>8)%2===0};
+ const fin=(x,y)=>{const f=(a,b)=>{const dx=x-a,dy=y-b;if(dx<0||dy<0||dx>6||dy>6)return null;const m=Math.max(Math.abs(dx-3),Math.abs(dy-3));return m===3||m<=1};
+  for(const [a,b] of [[0,0],[14,0],[0,14]]){const r=f(a,b);if(r!==null)return r}return undefined};
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){let v=fin(x,y);if(v===undefined)v=cell(x,y);if(v)o+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+ return `<svg viewBox="0 0 21 21" fill="#1f1f22" aria-label="Codice QR di esempio">${o}</svg>`}
+const LOGO=`<svg class="logo" viewBox="0 0 64 60" aria-hidden="true"><path d="${BUB}" fill="currentColor"/><circle cx="23" cy="22" r="3.4" fill="#fbfaf3"/><circle cx="41" cy="22" r="3.4" fill="#fbfaf3"/><path d="M21 31q11 10 22 0" stroke="#fbfaf3" stroke-width="3.2" fill="none" stroke-linecap="round"/></svg>`;
+const HEAD=`${LOGO}<div class="brand">GNAM</div><div class="c sm">Assistente per la spesa</div><div class="c cap" style="margin-top:6px">Scheda prodotto · non fiscale</div>
+ <div class="dash"></div>
+ <div class="row"><span>DATA 24/11/2026</span><i></i><span>ORA 12:41</span></div>
+ <div class="row"><span>SCHEDA N.</span><i></i><span>0042</span></div>
+ <div class="dbl"></div>
+ <div class="row cap"><span>ART.</span><i></i><span>DESCRIZIONE</span></div>
+ <div class="row"><span>001</span><i></i><b>BISCOTTI INTEGRALI AVENA</b></div>
+ <div class="sm" style="padding-left:2.6em">Biscottificio Esempio · 250 G<br>EAN 8000000000000 <span class="fade">(dato finto)</span></div>`;
+const NUTR=`<div class="dash"></div><div class="cap">Valori nutrizionali per 100 g</div>
+ <div class="row"><span>ENERGIA</span><i></i><b>430 KCAL</b></div>
+ <div class="row"><span>GRASSI</span><i></i><b>16 G</b></div>
+ <div class="row sub"><span>DI CUI SATURI</span><i></i><span>6,5 G</span></div>
+ <div class="row"><span>CARBOIDRATI</span><i></i><b>64 G</b></div>
+ <div class="row sub"><span>DI CUI ZUCCHERI</span><i></i><span>21 G</span></div>
+ <div class="row"><span>FIBRE</span><i></i><b>5 G</b></div>
+ <div class="row"><span>PROTEINE</span><i></i><b>7 G</b></div>
+ <div class="row"><span>SALE</span><i></i><b>0,8 G</b></div>`;
+const AVV=`<div class="dash"></div><div class="star">*** AVVISI PER TE ***</div><div class="c sm fade">tuoi allergeni: glutine, arachidi</div>
+ <div class="row" style="margin-top:4px"><span>GLUTINE</span><i></i><span class="yes">CONTIENE</span></div>
+ <div class="row"><span>ARACHIDI</span><i></i><span class="nv">NON VERIFICABILE</span></div>
+ <div class="sm fade" style="margin-top:3px">Per le arachidi non ci sono dati: non posso dire che manchino.</div>`;
+const FONTI=`<div class="dash"></div><div class="cap">Fonti</div>
+ <div class="sm">OFF · Open Food Facts<br>CREA · Linee guida 2018 <b>[3]</b></div>
+ <div class="codes">${qr()}<div style="flex:1"><div class="bars"></div><div class="ean">8000000000000</div></div></div>
+ <div class="dash"></div>
+ <div class="c sm fade">Gnam non sostituisce il parere<br>di un medico o di un dietista.</div>
+ <div class="c" style="margin-top:6px">GRAZIE PER AVER CHIESTO A GNAM</div>`;
+const paper=(inner)=>`<div class="rt"><div class="paper2">${inner}<div class="zz"></div></div></div>`;
+const FULL=()=>paper(HEAD+NUTR+AVV+FONTI);
+const CHAT=(print)=>`<div class="ap-m ap-u"><div class="b">Posso mangiare i biscotti integrali all'avena? Sono celiaco e allergico alle arachidi.</div></div>
+ <div class="ap-m ap-g"><span class="av st" data-state="rest" data-av>${SV.mas()}</span><div class="b"><p><b>No, per te non vanno bene:</b> contengono glutine <span class="cit">[1]</span>.</p><p>Per le arachidi non ho dati sul prodotto, quindi non posso confermare che siano assenti.</p>${print||''}</div></div>
+ <div class="ap-chips"><span class="lab">Gnam ricorda:</span><span class="chip">Glutine ×</span><span class="chip">Arachidi ×</span></div>`;
+const MAR=(inner,extra)=>`<div class="ap-mar"><div class="ph">Scheda prodotto</div><span class="led" data-led></span><div class="slit2"></div><div class="slot2">${inner}</div>${extra||''}</div>`;
+const RBTN=`<button type="button" class="sc-btn" data-replay style="justify-self:center">Stampa di nuovo</button>`;
+const OLD=`<div class="sc-stage"><div class="slit"></div><div class="slot"><div class="rc go">
+ <div class="c cap">Gnam · scheda prodotto</div><div class="c"><small>n. 0042 · 24/11/2026</small></div>
+ <div class="dash"></div>
+ <h3>Biscotti integrali all'avena</h3><small>Biscottificio Esempio · 250 g</small>
+ <div class="dash"></div>
+ <div class="cap">Valori per 100 g</div>
+ <div class="row"><span>Energia</span><i></i><b>430 kcal</b></div>
+ <div class="row"><span>Grassi</span><i></i><b>16 g</b></div>
+ <div class="row sub"><span>di cui saturi</span><i></i><span>6,5 g</span></div>
+ <div class="row"><span>Carboidrati</span><i></i><b>64 g</b></div>
+ <div class="row sub"><span>di cui zuccheri</span><i></i><span>21 g</span></div>
+ <div class="row"><span>Fibre</span><i></i><b>5 g</b></div>
+ <div class="row"><span>Proteine</span><i></i><b>7 g</b></div>
+ <div class="row"><span>Sale</span><i></i><b>0,8 g</b></div>
+ <div class="dash"></div>
+ <div class="cap">I tuoi allergeni</div>
+ <div class="row"><span>Glutine</span><i></i><span class="yes">CONTIENE</span></div>
+ <div class="row"><span>Arachidi</span><i></i><span class="nv">NON VERIFICABILE</span></div>
+ <small style="margin-top:4px">Per le arachidi non ci sono dati: non posso dire che manchino.</small>
+ <div class="dash"></div>
+ <small>Fonti: Open Food Facts · linee guida CREA 2018 [3]</small>
+ <div class="bar"></div><div class="c" style="margin-top:6px"><small>Grazie per aver chiesto a Gnam</small></div>
+ <div class="edge"></div></div></div></div>`;
+secs[0].innerHTML=`<div class="ap">${'<div class="ap-chat">'+CHAT()+'</div>'}<div class="ap-mar"><div class="ph">Scheda prodotto</div><div class="s1" style="width:100%;--paper:#fbfbf8">${OLD}</div></div></div>${RBTN}<p class="sc-note">Qui sotto è la versione di prima, messa nell'app vera per confronto.</p>`;
+secs[1].innerHTML=`<div class="ap"><div class="ap-chat">${CHAT()}</div>${MAR(`<div class="prn" data-print>${FULL()}</div>`)}</div>${RBTN}<p class="sc-note">Carta con grana e bordi ingialliti, inchiostro non uniforme, bordo dentato con ombra, logo stampato, QR e codice a barre. Nel margine di destra del Quaderno, come previsto.</p>`;
+secs[2].innerHTML=`<div class="ap one"><div class="ap-chat">${CHAT(`<div style="max-width:300px;margin-top:12px"><div class="slit2"></div><div class="slot2" style="padding:0 0 30px;margin-top:-12px"><div class="prn" data-print>${FULL()}</div></div></div>`)}</div></div>${RBTN}<p class="sc-note">Lo scontrino esce dal fumetto di Gnam, nel flusso della chat: nessun margine laterale, funziona uguale su telefono.</p>`;
+const FOLDTOP=paper(HEAD+AVV);
+secs[3].innerHTML=`<div class="ap"><div class="ap-chat">${CHAT()}</div>${MAR(`<div class="fold" data-fold><div class="prn" data-print><div class="rt"><div class="paper2">${HEAD}${AVV}<div class="fold-body"><div>${NUTR}${FONTI}</div></div><div class="zz"></div></div></div></div><button type="button" class="fold-btn" data-unroll aria-expanded="false" style="margin-top:26px">Srotola la scheda completa</button></div>`)}</div>${RBTN}<p class="sc-note">Prima il verdetto per te: i valori e le fonti si srotolano a richiesta. Utile quando i prodotti sono tanti.</p>`;
+const tm=new WeakMap();
+document.addEventListener('click',e=>{
+  const un=e.target.closest('[data-unroll]');
+  if(un){const f=un.closest('[data-fold]');const o=f.classList.toggle('open');un.setAttribute('aria-expanded',o);un.textContent=o?'Arrotola':'Srotola la scheda completa';return}
+  const b=e.target.closest('[data-replay]'); if(!b) return;
+  const p=b.closest('.dir-panel');
+  p.querySelectorAll('[data-print],.rc,[data-led]').forEach(x=>{x.style.animation='none'}); void p.offsetWidth; p.querySelectorAll('[data-print],.rc,[data-led]').forEach(x=>{x.style.animation=''});
+  const av=p.querySelector('[data-av]'); if(av){(tm.get(p)||[]).forEach(clearTimeout);av.dataset.state='chew';tm.set(p,[setTimeout(()=>av.dataset.state='hap',2900),setTimeout(()=>av.dataset.state='rest',4600)])}
+});
+
+})();
+</script>
+</div>
+  </main>
+</div>
+
+<script>
+// ── Scocca generica: chip auto-costruiti dai pannelli, uno visibile alla volta ──
+(function(){
+  const panelsBox = document.getElementById('panels');
+  const panels = [...panelsBox.querySelectorAll('.dir-panel')];
+  const chips = document.getElementById('chips');
+
+  // Disegna la chrome (barra nome+mood, riga "perché") dentro ogni pannello dai data-*
+  panels.forEach(p=>{
+    const inner = p.innerHTML;
+    const role = p.dataset.role || '';
+    const tag = role ? `<span class="dir-tag" data-role="${role}">${role}</span>` : `<span class="dir-tag">Direzione</span>`;
+    p.innerHTML = `
+      <div class="dir-card">
+        <div class="dir-head">
+          <div>
+            <div class="dir-name">${p.dataset.name||'Direzione'}</div>
+            <div class="dir-mood">${p.dataset.mood||''}</div>
+          </div>${tag}
+        </div>
+        <div class="dir-body">${inner}</div>
+        ${p.dataset.why ? `<div class="dir-why">✶&nbsp;<span><b>Perché:</b> ${p.dataset.why}</span></div>` : ``}
+      </div>`;
+  });
+
+  function show(i){
+    panels.forEach((p,j)=>p.toggleAttribute('hidden', j!==i));
+    [...chips.children].forEach((c,j)=>c.setAttribute('aria-pressed', j===i));
+  }
+
+  panels.forEach((p,i)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.setAttribute('role','tab');
+    b.setAttribute('aria-pressed', i===0 ? 'true':'false');
+    b.innerHTML = `<span class="swatch"></span>${p.dataset.name || ('Direzione '+(i+1))}`;
+    b.addEventListener('click', ()=>show(i));
+    chips.appendChild(b);
+  });
+
+  show(0);
+
+  // Esempio di interazione "viva ma leggera" con dato finto in localStorage.
+  // (La skill può riusare lo stesso pattern data-save nei pannelli reali.)
+  document.addEventListener('click', e=>{
+    const btn = e.target.closest('[data-save]');
+    if(!btn) return;
+    const on = btn.dataset.on === '1';
+    btn.dataset.on = on ? '0':'1';
+    btn.textContent = on ? 'Salva' : 'Salvato ✓';
+    try{ localStorage.setItem('mockup-demo-saved', on ? '0':'1'); }catch(_){}
+  });
+})();
+</script>
+</body>
+</html>
