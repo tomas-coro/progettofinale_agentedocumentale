@@ -1,6 +1,6 @@
 # Contratti tra i componenti
 
-Stato: **BOZZA** proposta da Tomas, da approvare con Syria e Jiawei. Dopo l'approvazione ogni modifica richiede l'accordo di tutti e tre e un commit `docs(contratti): ...`.
+Stato: **BOZZA** proposta da Tomas. Sezione 2 (API dell'agente): **approvata da Syria il 24/11/2026** con le precisazioni qui sotto. Sezione 1 (ricerca): ancora da approvare con Jiawei. Dopo l'approvazione ogni modifica richiede l'accordo di tutti e tre e un commit `docs(contratti): ...`.
 
 Convenzioni: JSON, nomi dei campi in italiano senza accenti, date in ISO 8601 con fuso, codifica UTF-8.
 
@@ -49,9 +49,12 @@ Richiesta:
     {"ruolo": "utente", "contenuto": "..."},
     {"ruolo": "assistente", "contenuto": "..."}
   ],
-  "riassunto": null
+  "riassunto": null,
+  "allergeni_utente": ["frutta a guscio"]
 }
 ```
+
+`allergeni_utente`: elenco completo degli allergeni dichiarati dall'utente nella conversazione, in un campo esplicito perché il riassunto potrebbe perderli. Il chiamante lo rimanda a ogni turno; l'agente lo aggiorna (aggiunte e ritiri) e lo restituisce. Lista vuota se non ne ha dichiarati.
 
 Risposta `200`:
 
@@ -74,13 +77,14 @@ Risposta `200`:
       "allergeni": [{"nome": "frutta a guscio", "esito": "assente"}]
     }
   ],
-  "riassunto": null
+  "riassunto": null,
+  "allergeni_utente": ["frutta a guscio"]
 }
 ```
 
 - `esito` di uno strumento: `ok`, `vuoto` oppure `errore` (con campo `messaggio`).
 - `fonti` contiene solo fonti realmente presenti nei risultati di ricerca del turno.
-- `schede_prodotto` (proposta di Tomas, da approvare con Syria): prodotti citati nella risposta, con dati strutturati per mostrare Nutri-Score e allergeni come componenti grafici. Lista vuota se la risposta non cita prodotti. `nutriscore` vale `A`-`E` oppure `null`. `esito` di un allergene vale `contiene`, `tracce`, `assente` oppure `non_verificabile`: senza dati si usa sempre `non_verificabile`, mai `assente`.
+- `schede_prodotto` (approvato da Syria): costruite dal codice dell'agente dai risultati JSON di `cerca_prodotto` e `verifica_allergeni`, non dal testo del modello. Contengono i prodotti usati nel turno corrente, uno per codice a barre, con l'esito allergeni unito se la verifica è stata fatta. Lista vuota se nel turno non sono stati usati prodotti. `nutriscore` vale `A`-`E` oppure `null`. `esito` di un allergene vale `contiene`, `tracce`, `assente` oppure `non_verificabile`: senza dati si usa sempre `non_verificabile`, mai `assente`.
 
 ### `POST /chat/stream`
 
@@ -89,14 +93,16 @@ Stessa richiesta, risposta `text/event-stream` (Server-Sent Events). Ogni evento
 | Evento | Dati | Quando |
 |---|---|---|
 | `strumento_inizio` | `{"nome": "...", "argomenti": {...}}` | l'agente avvia uno strumento |
-| `strumento_fine` | `{"nome": "...", "esito": "ok", "durata_ms": 412}` | lo strumento ha finito |
+| `strumento_fine` | `{"nome": "...", "esito": "ok", "durata_ms": 412}` | lo strumento ha finito; `esito` e `durata_ms` sono obbligatori (servono al pannello strumenti) |
 | `token` | `{"testo": "..."}` | frammento di risposta |
-| `fonti` | lista come in `/chat` | prima di `fine` |
+| `fonti` | lista come in `/chat` | **sempre prima di `fine`** |
 | `schede_prodotto` | lista come in `/chat` | prima di `fine`, solo se non vuota |
-| `fine` | `{"strumenti_usati": [...], "riassunto": null}` | risposta completa |
+| `fine` | `{"strumenti_usati": [...], "riassunto": null, "allergeni_utente": [...]}` | risposta completa |
 | `errore` | `{"codice": "modello_non_raggiungibile", "messaggio": "..."}` | qualsiasi errore, ultimo evento |
 
-Con il revisore attivo, nello stream arriva solo la risposta approvata (da confermare con Syria).
+Con il revisore attivo, nello stream arriva solo la risposta approvata: può arrivare in un solo evento `token` o in pochi pezzi, senza cambiare il contratto. Il front-end non deve quindi dare per scontato che i `token` siano tanti e piccoli.
+
+Gli errori "di dominio" degli strumenti (nessun prodotto, troppe corrispondenze, dati allergeni mancanti) **non sono eventi `errore`**: li gestisce l'agente e li spiega nella risposta.
 
 ### `GET /stato`
 
@@ -114,6 +120,8 @@ Ogni voce vale `ok` o `non_disponibile`.
 | `strumento_non_disponibile` | server MCP non raggiungibile |
 | `limite_iterazioni` | raggiunto `AGENTE_MAX_ITERAZIONI` |
 | `richiesta_non_valida` | corpo della richiesta errato |
+| `contesto_troppo_lungo` | cronologia oltre la finestra di contesto del modello locale |
+| `errore_interno` | qualsiasi errore non previsto dagli altri codici |
 
 ## 3. API del back-end (Tomas -> front-end)
 
@@ -135,9 +143,11 @@ Il titolo della conversazione è l'inizio del primo messaggio (60 caratteri al m
 
 ## 4. Schema del database delle conversazioni
 
-- `conversazioni(id uuid, titolo text, riassunto text, creata_il timestamptz, aggiornata_il timestamptz)`
+- `conversazioni(id uuid, titolo text, riassunto text, allergeni_utente jsonb, creata_il timestamptz, aggiornata_il timestamptz)`
 - `messaggi(id uuid, conversazione_id uuid, ruolo text, contenuto text, fonti jsonb, strumenti jsonb, schede_prodotto jsonb, errore boolean, creato_il timestamptz)`
 
-`riassunto` è quello restituito dall'agente a ogni turno e rimandato nella richiesta successiva.
+`riassunto` e `allergeni_utente` sono quelli restituiti dall'agente a ogni turno e rimandati nella richiesta successiva. `allergeni_utente` è una lista JSON (default `[]`).
+
+**Schemi condivisi (proposta di Syria, da decidere):** richiesta, risposta ed eventi SSE definiti una volta sola come modelli Pydantic in un modulo usato sia dall'agente vero sia dall'agente finto, invece di due copie scritte a mano dal markdown.
 
 `ruolo` vale `utente` oppure `assistente`.
