@@ -1,0 +1,17 @@
+{% from "_icone.html" import icona %}
+<ul class="convs" id="convs" aria-label="Conversazioni">
+{% for c in conversazioni %}
+  <li class="cv" {% if corrente_id == c.id %}aria-current="true"{% endif %}>
+    <button class="del" type="button" hx-delete="/c/{{ c.id }}" hx-target="#convs" hx-swap="outerHTML" aria-label="Elimina {{ c.titolo or 'conversazione' }}">{{ icona('cestino') }}Elimina</button>
+    <div class="row">
+      <a class="tx" href="/c/{{ c.id }}">
+        <span class="t">{{ c.titolo or "Nuova conversazione" }}</span>
+        <span class="d">{{ c.aggiornata_il | quando }}</span>
+      </a>
+      <button class="ic x" type="button" data-azione="mostra-elimina" aria-label="Mostra elimina">{{ icona('cestino') }}</button>
+    </div>
+  </li>
+{% else %}
+  <li class="vuoto-elenco">Nessuna conversazione. Scrivi la prima domanda.</li>
+{% endfor %}
+</ul>

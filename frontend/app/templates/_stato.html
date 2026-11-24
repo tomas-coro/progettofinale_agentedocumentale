@@ -1,0 +1,2 @@
+<span class="dot{% if not ok %} off{% endif %}" aria-hidden="true"></span>
+<span>{% if ok %}Servizi attivi{% else %}Non disponibili: {{ non_ok | join(", ") | replace("_", " ") }}{% endif %}</span>

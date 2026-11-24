@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_icone.html" import icona %}
+{% block titolo %}{{ corrente.titolo if corrente and corrente.titolo else "Dispensa" }}{% endblock %}
+{% block corpo %}
+<div class="app" id="app" data-drawer="closed" data-conv="{{ corrente.id if corrente else '' }}">
+  <aside class="side" id="menu" aria-label="Menu delle conversazioni">
+    <div class="side-top">
+      <div class="brand"><i>D</i>Dispensa</div>
+      <a class="newbtn" href="/">{{ icona('plus') }}Nuova conversazione</a>
+    </div>
+    <div class="lbl">Conversazioni</div>
+    {% with corrente_id = corrente.id if corrente else None %}{% include "_elenco.html" %}{% endwith %}
+    <div class="side-foot">
+      <div class="stato" hx-get="/stato" hx-trigger="load, every 30s" hx-swap="innerHTML" role="status" aria-live="polite"></div>
+      <button class="ic" type="button" id="tema" aria-label="Cambia tema">{{ icona('luna') }}</button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main">
+    <header class="mh">
+      <button class="ic burger" type="button" id="apri-menu" aria-label="Apri il menu" aria-controls="menu">{{ icona('menu') }}</button>
+      <h2>{{ corrente.titolo if corrente and corrente.titolo else "Nuova conversazione" }}</h2>
+    </header>
+
+    <div class="msgs" id="msgs" role="log" aria-label="Conversazione" aria-live="off">
+      {% for m in messaggi %}{% include "_messaggio.html" %}{% endfor %}
+      {% if not messaggi %}
+      <div class="empty" id="vuoto">
+        <b>Cosa vuoi sapere sulla spesa?</b>
+        <p>Chiedimi di prodotti, allergeni e linee guida sull'alimentazione.</p>
+        <div class="esempi">
+          {% for e in esempi %}<button type="button" class="esempio" data-testo="{{ e }}">{{ e }}</button>{% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <form class="comp" id="comp" autocomplete="off">
+      <div class="box">
+        <textarea id="testo" name="messaggio" rows="1" maxlength="4000" placeholder="Scrivi una domanda" aria-label="Messaggio" required></textarea>
+        <button class="send" type="submit" id="invia">Invia{{ icona('invia') }}</button>
+      </div>
+    </form>
+  </main>
+</div>
+{% endblock %}

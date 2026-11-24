@@ -1,0 +1,45 @@
+{% from "_icone.html" import icona %}
+{% if m.ruolo == "utente" %}
+<div class="u">{{ m.contenuto }}</div>
+{% elif m.errore %}
+<div class="err" role="alert">
+  {{ icona('avviso') }}
+  <div><b>Non sono riuscito a rispondere</b><p>{{ m.contenuto }}</p></div>
+</div>
+{% else %}
+<article class="a">
+  <div class="testo">{{ m.contenuto | md }}</div>
+  {% for s in m.schede_prodotto %}{% include "_scheda.html" %}{% endfor %}
+  {% if m.fonti %}
+  <div class="fonti">
+    <div class="lbl">Fonti</div>
+    <div class="chips">
+    {% for f in m.fonti %}
+      {% set u = f.url | url_sicuro %}
+      <{{ "a" if u else "span" }} class="src"{% if u %} href="{{ u }}" target="_blank" rel="noopener noreferrer"{% endif %}>
+        <b>[{{ f.id }}]</b> {{ f.documento }}{% if f.direttiva %} · {{ f.direttiva }}{% endif %}{% if f.pagina %}, p. {{ f.pagina }}{% endif %}
+      </{{ "a" if u else "span" }}>
+    {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% if m.fonti or m.schede_prodotto %}
+  <p class="disc">I dati dei prodotti sono inseriti da volontari: verifica sempre l'etichetta. Non sostituisco il parere del medico.</p>
+  {% endif %}
+  {% if m.strumenti %}
+  <details class="tools">
+    <summary>{{ icona('freccia') }}Strumenti utilizzati ({{ m.strumenti | length }})</summary>
+    <div class="tl">
+    {% for s in m.strumenti %}
+      <div>
+        <code class="nm">{{ s.nome }}</code>
+        <code>{% for k, v in (s.argomenti or {}).items() %}{{ k }}={{ v | tojson }}{% if not loop.last %}, {% endif %}{% endfor %}</code>
+        <span class="{{ {'ok': 'ok', 'vuoto': 'vu', 'errore': 'er'}.get(s.esito, 'vu') }}">{{ s.esito }}</span>
+        {% if s.durata_ms is not none %}<span class="ms">{{ s.durata_ms }} ms</span>{% endif %}
+      </div>
+    {% endfor %}
+    </div>
+  </details>
+  {% endif %}
+</article>
+{% endif %}

@@ -1,0 +1,29 @@
+{% from "_icone.html" import icona %}
+<section class="scheda" aria-label="Scheda prodotto: {{ s.nome }}">
+  <header>
+    <div><b>{{ s.nome }}</b>{% if s.marca %}<span class="marca">{{ s.marca }}</span>{% endif %}</div>
+    {% if s.nutriscore in ["A", "B", "C", "D", "E"] %}
+    <span class="ns" role="img" aria-label="Nutri-Score {{ s.nutriscore }}">
+      {% for l in ["A", "B", "C", "D", "E"] %}<span class="{{ l }}{% if l == s.nutriscore %} on{% endif %}">{{ l }}</span>{% endfor %}
+    </span>
+    {% else %}
+    <span class="ns-nd">Nutri-Score non disponibile</span>
+    {% endif %}
+  </header>
+  {% set righe = s.per_100g | righe_100g %}
+  {% if righe %}
+  <dl class="valori">
+    {% for etichetta, valore, unita in righe %}
+    <div><dt>{{ etichetta }} <span class="per">100 g</span></dt><dd>{{ valore }}{% if unita %} {{ unita }}{% endif %}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+  {% if s.allergeni %}
+  <ul class="allergeni">
+    {% for a in s.allergeni %}
+    {% set testo, classe = a.esito | esito_allergene %}
+    <li><span class="al {{ classe }}">{{ icona({'presente': 'x', 'tracce': 'avviso', 'assente': 'ok', 'nv': 'domanda'}[classe]) }}{{ a.nome | capitalize }}: {{ testo }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
