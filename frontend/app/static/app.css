@@ -35,8 +35,8 @@ svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; s
 .side { display: flex; flex-direction: column; min-height: 0; margin: 10px; background: var(--surf2); border-radius: var(--rad); z-index: 5; transition: transform .28s cubic-bezier(.2,.8,.2,1); }
 .side-top { padding: 14px 14px 8px; }
 .brand { display: flex; align-items: center; gap: 10px; font-family: var(--fd); font-weight: 600; font-size: 1.45rem; letter-spacing: .01em; line-height: 1; margin-bottom: 12px; }
-.brand i { width: 46px; height: 46px; border-radius: 13px; background: #2d6a3a; display: grid; place-items: center; }
-.brand img { display: block; width: 34px; height: auto; }
+.brand i { width: 54px; height: 54px; border-radius: 15px; background: #2d6a3a; display: grid; place-items: center; }
+.brand img { display: block; width: 40px; height: auto; }
 .newbtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; border: 0; border-radius: 17px; background: var(--acc); color: var(--acc-ink); font-weight: 700; transition: transform .12s, filter .12s; }
 .newbtn:hover { filter: brightness(1.08); transform: translateY(-1px); }
 .newbtn:active { transform: scale(.98); }
