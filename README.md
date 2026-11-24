@@ -35,15 +35,35 @@ Il front-end parla solo con il back-end. Il back-end salva le conversazioni e in
 
 ## Avvio
 
-Da completare man mano che i componenti vengono consegnati. Obiettivo: `docker compose up` avvia tutto, partendo da `.env.example` copiato in `.env`.
+Serve Docker. Testato su Docker 29 (macOS).
+
+```bash
+cp .env.example .env        # poi cambia POSTGRES_PASSWORD e DATABASE_URL (stessa password)
+docker compose up -d --build
+```
+
+Apri http://localhost:8080. L'API del back-end con la documentazione OpenAPI è su http://127.0.0.1:8000/docs. Per fermare tutto: `docker compose down` (aggiungi `-v` per cancellare anche le conversazioni).
+
+Per ora il servizio `agente` è l'**agente finto** (`agente-finto/`): risponde con testi di esempio e rispetta il contratto. Per provarlo: una domanda con "biscotti" o "allergeni" mostra scheda prodotto, Nutri-Score e allergeni; una con "errore" simula il modello spento. Quando l'agente vero di Syria è pronto, in `docker-compose.yml` si cambia solo `build: ./agente-finto` in `build: ./agente`.
+
+## Test
+
+Nessun test richiede LM Studio, database o rete:
+
+```bash
+cd backend && uv run pytest        # API, salvataggio, errori, streaming
+cd frontend && uv run pytest       # pagine, componenti, sicurezza dei contenuti
+```
 
 ## Stato
 
 | Componente | Stato |
 |---|---|
-| Contratti tra componenti | bozza in `docs/contratti.md` |
-| Interfaccia web | da iniziare |
-| Back-end e database | da iniziare |
-| Agente e server MCP | da iniziare |
-| Ingestion e retrieval | da iniziare |
-| Docker Compose | da iniziare |
+| Contratti tra componenti | bozza in `docs/contratti.md`, da approvare con Syria e Jiawei |
+| Interfaccia web | scheletro funzionante: conversazioni, streaming, schede prodotto, fonti, strumenti, errori, tema, gesture |
+| Back-end e database | funzionanti con PostgreSQL |
+| Agente e server MCP | agente finto al suo posto, in attesa di Syria |
+| Ingestion e retrieval | da iniziare (Jiawei) |
+| Docker Compose | 4 servizi: database, agente, back-end, front-end. Mancano Qdrant e server MCP |
+
+Limiti noti dell'interfaccia, da sistemare: rinomina della conversazione senza pulsante (l'API c'è), eliminazione senza "Annulla", durante lo streaming il testo compare senza formattazione Markdown e si formatta alla fine, i caratteri arrivano da Google Fonts (serve la rete).

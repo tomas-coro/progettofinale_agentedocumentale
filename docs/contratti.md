@@ -129,7 +129,9 @@ Il front-end conosce solo questa API. La documentazione OpenAPI generata (`/docs
 | `POST` | `/api/chat/{id}/messaggi` | invia un messaggio, risposta in streaming SSE (stessi eventi dell'agente) |
 | `GET` | `/api/stato` | stato di back-end, agente, modello |
 
-Il titolo della conversazione è l'inizio del primo messaggio. Il back-end salva il messaggio dell'utente prima di chiamare l'agente e quello dell'assistente (con fonti e strumenti) a flusso concluso. Se l'agente fallisce, salva un messaggio di errore nella conversazione.
+Errori generati dal back-end stesso (stesso formato dell'evento `errore`, salvati come messaggio di errore): `agente_non_raggiungibile`, `agente_timeout`, `agente_errore`, `flusso_interrotto` (l'agente chiude senza `fine`), `interrotto` (il browser chiude la connessione).
+
+Il titolo della conversazione è l'inizio del primo messaggio (60 caratteri al massimo). Il back-end salva il messaggio dell'utente prima di chiamare l'agente e quello dell'assistente (con fonti e strumenti) a flusso concluso. Se l'agente fallisce, salva un messaggio di errore nella conversazione.
 
 ## 4. Schema del database delle conversazioni
 
