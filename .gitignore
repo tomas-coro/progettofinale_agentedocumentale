@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+build/
+dist/
+
+# Configurazione locale
+.env
+
+# Database generati
+*.db
+
+# Editor e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
