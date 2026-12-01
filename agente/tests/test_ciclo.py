@@ -1,5 +1,8 @@
 """Test del ciclo agente ↔ strumenti e degli archi condizionali."""
 
+import httpx
+import openai
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 from agente.archi import crea_dopo_agente, dopo_router
@@ -54,3 +57,41 @@ async def test_agente_mette_allergeni_nel_prompt():
     )
     prompt = m.chiamate[0][0].content
     assert "arachidi" in prompt and "kiwi" in prompt and stato["iterazioni"] == 1
+
+
+RICHIESTA_FINTA = httpx.Request("POST", "http://lmstudio-finto/v1/chat/completions")
+
+
+@pytest.mark.parametrize(
+    "eccezione",
+    [
+        # Connessione chiusa a metà streaming (LM Studio fermato mentre risponde).
+        httpx.RemoteProtocolError("peer closed connection", request=RICHIESTA_FINTA),
+        # LM Studio risponde con un errore HTTP (es. modello non caricato, contesto oltre il limite).
+        openai.BadRequestError("errore", response=httpx.Response(400, request=RICHIESTA_FINTA), body=None),
+    ],
+)
+async def test_errori_di_lm_studio_a_meta_risposta(eccezione):
+    from tests.finti import ModelloCheCade
+
+    stato, _ = await esegui_nodo(
+        crea_nodo_agente(ModelloCheCade(eccezione=eccezione)), {"messaggi": [HumanMessage("x")]}
+    )
+    assert stato["errore"] == "modello_non_raggiungibile"
+
+
+@pytest.mark.parametrize(
+    "eccezione",
+    [
+        httpx.ReadTimeout("timeout", request=RICHIESTA_FINTA),
+        openai.BadRequestError("errore", response=httpx.Response(400, request=RICHIESTA_FINTA), body=None),
+    ],
+)
+async def test_router_errori_di_lm_studio(eccezione):
+    from agente.nodi.router import crea_nodo_router
+    from tests.finti import ModelloCheCade
+
+    stato, _ = await esegui_nodo(
+        crea_nodo_router(ModelloCheCade(parole=[], eccezione=eccezione)), {"messaggi": [HumanMessage("x")]}
+    )
+    assert stato["errore"] == "modello_non_raggiungibile"

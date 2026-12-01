@@ -6,11 +6,18 @@ conversazione; risponde con del testo oppure chiedendo di usare uno strumento
 stream "messages" di LangGraph (vedi api.py), quindi qui basta `ainvoke`.
 """
 
+import httpx
 import openai
 from langchain_core.messages import SystemMessage
 
 from agente.istruzioni import NESSUN_ALLERGENE, PROMPT_AGENTE
 from agente.stato import StatoAgente
+
+# Errori che significano «il modello non ha potuto rispondere»:
+# - openai.APIError: connessione rifiutata, timeout, errori HTTP di LM Studio
+#   (es. modello non caricato, richiesta oltre il contesto);
+# - httpx.HTTPError: connessione interrotta a metà dello streaming.
+ERRORI_MODELLO = (openai.APIError, httpx.HTTPError)
 
 
 def testo_allergeni(allergeni: list[str]) -> str:
@@ -29,7 +36,7 @@ def crea_nodo_agente(modello):
 
         try:
             risposta = await modello.ainvoke([SystemMessage(prompt), *stato["messaggi"]])
-        except (openai.APIConnectionError, openai.APITimeoutError):
+        except ERRORI_MODELLO:
             return {"errore": "modello_non_raggiungibile", "iterazioni": iterazioni}
 
         return {"messaggi": [risposta], "iterazioni": iterazioni}

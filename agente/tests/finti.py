@@ -97,6 +97,8 @@ class ModelloCheCade(BaseChatModel):
     """Emette alcune parole e poi simula la caduta di LM Studio a metà risposta."""
 
     parole: list[str] = ["Ecco ", "la ", "risposta "]
+    # Eccezione da sollevare dopo le parole; None = errore di connessione di openai.
+    eccezione: Any = None
 
     @property
     def _llm_type(self) -> str:
@@ -108,8 +110,12 @@ class ModelloCheCade(BaseChatModel):
     def bind(self, **kwargs: Any) -> "ModelloCheCade":
         return self
 
+    def _errore(self) -> Exception:
+        return self.eccezione or openai.APIConnectionError(request=httpx.Request("POST", "http://lmstudio-finto/v1"))
+
     def _generate(self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **kwargs: Any) -> ChatResult:
-        raise openai.APIConnectionError(request=httpx.Request("POST", "http://lmstudio-finto/v1"))
+        # Senza streaming (es. nei test dei singoli nodi) LangChain chiama questo metodo.
+        raise self._errore()
 
     def _stream(
         self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **kwargs: Any
@@ -119,7 +125,7 @@ class ModelloCheCade(BaseChatModel):
             if run_manager:
                 run_manager.on_llm_new_token(parola, chunk=pezzo)
             yield pezzo
-        raise openai.APIConnectionError(request=httpx.Request("POST", "http://lmstudio-finto/v1"))
+        raise self._errore()
 
 
 def _json(argomenti: dict) -> str:

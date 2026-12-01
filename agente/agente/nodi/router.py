@@ -7,11 +7,11 @@ JSON valido non blocchiamo l'utente: la domanda viene trattata come in ambito.
 import json
 from typing import Literal
 
-import openai
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel
 
 from agente.istruzioni import PROMPT_ROUTER
+from agente.nodi.agente import ERRORI_MODELLO
 from agente.stato import StatoAgente
 from condivisi.contratti import ALLERGENI_CANONICI
 
@@ -93,7 +93,7 @@ def crea_nodo_router(modello):
         richiesta = [SystemMessage(PROMPT_ROUTER), *_ultimi_messaggi(stato["messaggi"])]
         try:
             risposta = await modello_json.ainvoke(richiesta)
-        except (openai.APIConnectionError, openai.APITimeoutError):
+        except ERRORI_MODELLO:
             return {"errore": "modello_non_raggiungibile"}
 
         testo = risposta.content if isinstance(risposta.content, str) else ""
