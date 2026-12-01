@@ -25,3 +25,15 @@ async def esegui_nodo(nodo, stato_iniziale: dict) -> tuple[dict, list[dict]]:
         else:
             stato = dati
     return stato, eventi
+
+
+async def esegui_grafo(grafo, stato_iniziale: dict) -> tuple[dict, list[dict]]:
+    """Esegue un grafo già compilato; restituisce lo stato finale e gli eventi personalizzati."""
+    stato: dict = {}
+    eventi: list[dict] = []
+    async for modo, dati in grafo.astream(stato_iniziale, stream_mode=["values", "custom"]):
+        if modo == "custom":
+            eventi.append(dati)
+        else:
+            stato = dati
+    return stato, eventi

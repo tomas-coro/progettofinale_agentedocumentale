@@ -40,7 +40,9 @@ class ModelloFinto(BaseChatModel):
 
     def _prendi_risposta(self, messages: list[BaseMessage]) -> AIMessage:
         self.chiamate.append(list(messages))
-        risposta = self.risposte[self.prossima]
+        # Una copia: LangChain assegna un id al messaggio restituito; con lo stesso
+        # oggetto ripetuto, add_messages sostituirebbe il messaggio precedente invece di aggiungerlo.
+        risposta = self.risposte[self.prossima].model_copy()
         self.prossima += 1
         return risposta
 
