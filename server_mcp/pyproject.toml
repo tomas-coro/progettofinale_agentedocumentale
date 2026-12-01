@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "server_mcp"
+version = "0.1.0"
+description = "Server MCP con gli strumenti dell'agente: catalogo, allergeni, linee guida"
+requires-python = ">=3.12"
+# `condivisi` è il pacchetto locale del contratto: va installato prima
+# (pip install -e ../condivisi), poi questo pacchetto lo trova già presente.
+dependencies = ["mcp", "pydantic>=2.7", "condivisi"]
+
+[tool.setuptools]
+packages = ["server_mcp"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
