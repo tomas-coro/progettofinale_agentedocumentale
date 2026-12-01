@@ -24,7 +24,7 @@ Il colore ha un ruolo: il verde indica azione e conversazione attiva. Rosso, gia
 
 ## Componenti
 
-- **Conversazioni:** elenco dalla più recente, la selezionata è evidenziata. Eliminazione con cestino al passaggio del mouse o trascinando a sinistra, con "Annulla".
+- **Conversazioni:** elenco dalla più recente, la selezionata è evidenziata. Ogni riga ha un menu "..." (su mobile sempre visibile) con Fissa/Rimuovi dai fissati (P), Rinomina (R, direttamente nella lista) ed Elimina (Canc). Le fissate (massimo 10, contatore "Fissate 3/10") stanno in cima e si riordinano con "Sposta su/giù" nel menu o, su desktop, trascinando la maniglia. Il Cestino ha righe compatte (due righe, azioni a icona), "Seleziona" per ripristinare o eliminare più chat, "Ripristina tutte" e "Svuota" con conferma. Niente scorrimento sulla riga: confliggeva con il gesto che chiude il cassetto. L'eliminazione: la conversazione va nel Cestino (voce in fondo alla sidebar) per 30 giorni, con avviso "Annulla" per 8 secondi, che si toglie trascinandolo in basso o di lato, con la X o con Esc. Dal Cestino si ripristina o si elimina per sempre (con conferma). Dopo 30 giorni il back-end la cancella da solo.
 - **Messaggi:** utente a destra in verde, assistente in scheda chiara con Markdown (elenchi, grassetto, tabelle).
 - **Attesa:** scheda con skeleton e passi dell'agente che si spuntano, indicatore "elaborazione in corso", invio disabilitato.
 - **Nutri-Score:** striscia A-E con la lettera attiva ingrandita e la sigla sempre leggibile.

@@ -66,4 +66,4 @@ cd frontend && uv run pytest       # pagine, componenti, sicurezza dei contenuti
 | Ingestion e retrieval | da iniziare (Jiawei) |
 | Docker Compose | 4 servizi: database, agente, back-end, front-end. Mancano Qdrant e server MCP |
 
-Limiti noti dell'interfaccia, da sistemare: rinomina della conversazione senza pulsante (l'API c'è), eliminazione senza "Annulla", i caratteri arrivano da Google Fonts (serve la rete).
+Limiti noti dell'interfaccia, da sistemare: i caratteri arrivano da Google Fonts (serve la rete).
