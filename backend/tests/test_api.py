@@ -413,3 +413,31 @@ def _chat_con(client, agente_finto, domanda):
     client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": domanda})
     return conv_id
 
+
+def test_cerca_trova_nel_titolo_e_nei_messaggi_senza_badare_ad_accenti_e_maiuscole(client, agente_finto):
+    conv_id = _chat_con(client, agente_finto, "Sono CELIACO: posso mangiare i biscotti?")
+    for q in ["celiaco", "BISCOTTI", "posso mangiare"]:
+        r = client.get("/api/chat/cerca", params={"q": q})
+        assert r.status_code == 200
+        assert [x["id"] for x in r.json()] == [conv_id], q
+    assert client.get("/api/chat/cerca", params={"q": "formaggio"}).json() == []
+    assert client.get("/api/chat/cerca", params={"q": "più"}).json() == client.get("/api/chat/cerca", params={"q": "piu"}).json()
+
+
+def test_cerca_restituisce_i_messaggi_trovati_e_cerca_anche_nel_cestino(client, agente_finto):
+    conv_id = _chat_con(client, agente_finto, "Quanto zucchero al giorno?")
+    r = client.get("/api/chat/cerca", params={"q": "zucchero"}).json()[0]
+    assert r["nel_titolo"] is True and r["eliminata_il"] is None
+    assert r["corrispondenze"] and r["corrispondenze"][0]["ruolo"] == "utente"
+    client.delete(f"/api/chat/{conv_id}")
+    r = client.get("/api/chat/cerca", params={"q": "zucchero"}).json()[0]
+    assert r["id"] == conv_id and r["eliminata_il"] is not None
+
+
+def test_cerca_tratta_percentuale_e_underscore_come_testo_e_rifiuta_query_corte(client, agente_finto):
+    _chat_con(client, agente_finto, "ciao")
+    assert client.get("/api/chat/cerca", params={"q": "%%"}).json() == []
+    assert client.get("/api/chat/cerca", params={"q": "c_a"}).json() == []
+    assert client.get("/api/chat/cerca", params={"q": "a"}).status_code == 422
+    assert client.get("/api/chat/cerca").status_code == 422
+    assert client.get("/api/chat/cerca", params={"q": "  a  "}).status_code == 422

@@ -20,6 +20,18 @@ class ConversazioneCestino(ConversazioneRiga):
     scade_il: datetime
 
 
+class Corrispondenza(BaseModel):
+    id: uuid.UUID
+    ruolo: str
+    contenuto: str
+
+
+class RisultatoRicerca(ConversazioneRiga):
+    eliminata_il: datetime | None = None
+    nel_titolo: bool
+    corrispondenze: list[Corrispondenza]
+
+
 class OrdineFissate(BaseModel):
     ids: list[uuid.UUID] = Field(max_length=50)
 

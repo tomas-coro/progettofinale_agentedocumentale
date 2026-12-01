@@ -6,11 +6,11 @@ from datetime import timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 
 from . import agente, config
-from .modelli import Conversazione, ConversazioneCestino, ConversazioneRiga, ElencoId, Modifica, NuovoMessaggio, OrdineFissate
+from .modelli import Conversazione, ConversazioneCestino, ConversazioneRiga, ElencoId, Modifica, NuovoMessaggio, OrdineFissate, RisultatoRicerca
 from .repository import GIORNI_CESTINO, LIMITE_FISSATE, LimiteFissate, OrdineNonValido, Repository, RepositoryPostgres
 
 SCHEMA = Path(__file__).resolve().parent.parent / "schema.sql"
@@ -61,6 +61,14 @@ async def cestino(r: Repository = Depends(repo)):
         {**c, "scade_il": c["eliminata_il"] + timedelta(days=GIORNI_CESTINO)}
         for c in await r.cestino()
     ]
+
+
+@app.get("/api/chat/cerca", response_model=list[RisultatoRicerca])
+async def cerca(q: str = Query(min_length=2, max_length=100), r: Repository = Depends(repo)):
+    testo = q.strip()
+    if len(testo) < 2:
+        raise HTTPException(status_code=422, detail="Scrivi almeno 2 lettere")
+    return await r.cerca(testo)
 
 
 @app.put("/api/chat/fissate/ordine", status_code=204)

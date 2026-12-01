@@ -1,3 +1,4 @@
+import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -10,6 +11,24 @@ from psycopg_pool import AsyncConnectionPool
 
 GIORNI_CESTINO = 30
 LIMITE_FISSATE = 10
+RICERCA_MAX_RISULTATI = 30
+RICERCA_MAX_CORRISPONDENZE = 3
+_CON_ACCENTI = "àáâäèéêëìíîïòóôöùúûüç"
+_SENZA_ACCENTI = "aaaaeeeeiiiioooouuuuc"
+
+
+def normalizza(testo: str) -> str:
+    scomposto = unicodedata.normalize("NFD", testo.lower())
+    return "".join(c for c in scomposto if not unicodedata.combining(c))
+
+
+def _sql_norm(colonna: str) -> str:
+    return f"translate(lower({colonna}), '{_CON_ACCENTI}', '{_SENZA_ACCENTI}')"
+
+
+def _pattern_like(q: str) -> str:
+    esc = normalizza(q).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{esc}%"
 
 
 class LimiteFissate(Exception):
@@ -35,6 +54,7 @@ class Repository(Protocol):
     async def ripristina(self, conv_id: uuid.UUID) -> bool: ...
     async def elimina_definitiva(self, conv_id: uuid.UUID) -> bool: ...
     async def svuota_scaduti(self) -> int: ...
+    async def cerca(self, q: str) -> list[dict]: ...
     async def aggiungi_messaggio(
         self,
         conv_id: uuid.UUID,
@@ -173,6 +193,26 @@ class RepositoryMemoria:
         for i in scaduti:
             del self.conversazioni[i]
         return len(scaduti)
+
+    async def cerca(self, q: str) -> list[dict]:
+        await self.svuota_scaduti()
+        ago = normalizza(q)
+        trovate = []
+        for conv in self.conversazioni.values():
+            nel_titolo = ago in normalizza(conv["titolo"])
+            corrisp = [
+                {"id": m["id"], "ruolo": m["ruolo"], "contenuto": m["contenuto"]}
+                for m in conv["messaggi"]
+                if ago in normalizza(m["contenuto"])
+            ]
+            if nel_titolo or corrisp:
+                trovate.append((conv, nel_titolo, corrisp[:RICERCA_MAX_CORRISPONDENZE]))
+        trovate.sort(key=lambda t: t[0]["aggiornata_il"], reverse=True)
+        trovate.sort(key=lambda t: (t[0]["eliminata_il"] is not None, not t[1]))
+        return [
+            {**_senza_messaggi(conv), "nel_titolo": nel_titolo, "corrispondenze": corrisp}
+            for conv, nel_titolo, corrisp in trovate[:RICERCA_MAX_RISULTATI]
+        ]
 
     async def aggiungi_messaggio(
         self, conv_id, ruolo, contenuto, fonti=None, strumenti=None, schede_prodotto=None, errore=False
@@ -371,6 +411,38 @@ class RepositoryPostgres:
                 "DELETE FROM conversazioni WHERE eliminata_il < now() - make_interval(days => %s)", (GIORNI_CESTINO,)
             )
             return cur.rowcount
+
+    async def cerca(self, q: str) -> list[dict]:
+        await self.svuota_scaduti()
+        pattern = _pattern_like(q)
+        titolo = _sql_norm("c.titolo")
+        testo = _sql_norm("m.contenuto")
+        async with self.pool.connection() as conn:
+            cur = await conn.execute(
+                f"""SELECT c.*, ({titolo} LIKE %(p)s) AS nel_titolo FROM conversazioni c
+                    WHERE {titolo} LIKE %(p)s
+                       OR EXISTS (SELECT 1 FROM messaggi m WHERE m.conversazione_id = c.id AND {testo} LIKE %(p)s)
+                    ORDER BY (c.eliminata_il IS NOT NULL), nel_titolo DESC, c.aggiornata_il DESC
+                    LIMIT %(n)s""",
+                {"p": pattern, "n": RICERCA_MAX_RISULTATI},
+            )
+            conversazioni = await cur.fetchall()
+            if not conversazioni:
+                return []
+            cur = await conn.execute(
+                f"""SELECT m.id, m.conversazione_id, m.ruolo, m.contenuto FROM messaggi m
+                    WHERE m.conversazione_id = ANY(%(ids)s) AND {testo} LIKE %(p)s
+                    ORDER BY m.creato_il, m.id""",
+                {"ids": [c["id"] for c in conversazioni], "p": pattern},
+            )
+            per_conv: dict[uuid.UUID, list[dict]] = {}
+            for m in await cur.fetchall():
+                lista = per_conv.setdefault(m["conversazione_id"], [])
+                if len(lista) < RICERCA_MAX_CORRISPONDENZE:
+                    lista.append({"id": m["id"], "ruolo": m["ruolo"], "contenuto": m["contenuto"]})
+            for c in conversazioni:
+                c["corrispondenze"] = per_conv.get(c["id"], [])
+            return conversazioni
 
     async def aggiungi_messaggio(
         self, conv_id, ruolo, contenuto, fonti=None, strumenti=None, schede_prodotto=None, errore=False
