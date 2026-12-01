@@ -9,26 +9,33 @@
 </div>
 {% else %}
 <article class="a">
-  <div class="testo">{{ m.contenuto | md }}</div>
-  {% set schede = m.schede_prodotto %}{% include "_schede.html" %}
-  {% set fonti = m.fonti %}{% include "_fonti.html" %}
-  {% if m.fonti or m.schede_prodotto %}
-  <p class="disc">I dati dei prodotti sono inseriti da volontari: verifica sempre l'etichetta. Non sostituisco il parere del medico.</p>
-  {% endif %}
-  {% if m.strumenti %}
-  <details class="tools">
-    <summary>{{ icona('freccia') }}Strumenti utilizzati ({{ m.strumenti | length }})</summary>
-    <div class="tl">
-    {% for s in m.strumenti %}
-      <div>
-        <code class="nm">{{ s.nome }}</code>
-        <code>{% for k, v in (s.argomenti or {}).items() %}{{ k }}={{ v | tojson }}{% if not loop.last %}, {% endif %}{% endfor %}</code>
-        <span class="{{ {'ok': 'ok', 'vuoto': 'vu', 'errore': 'er'}.get(s.esito, 'vu') }}">{{ s.esito }}</span>
-        {% if s.durata_ms is not none %}<span class="ms">{{ s.durata_ms }} ms</span>{% endif %}
+  {{ mascotte("rest", "sm") }}
+  <div class="ans">
+    <div class="bgrid{% if m.schede_prodotto %} con-margine{% endif %}">
+      <aside class="margine extra-schede" aria-label="Prodotti"{% if not m.schede_prodotto %} hidden{% endif %}>{% set schede = m.schede_prodotto %}{% include "_schede.html" %}</aside>
+      <div class="col-testo">
+        <div class="testo">{{ m.contenuto | md(m.fonti) }}</div>
+        <div class="extra-fonti">{% set fonti = m.fonti %}{% set testo = m.contenuto %}{% include "_fonti.html" %}</div>
+        {% if m.fonti or m.schede_prodotto %}
+        <p class="disc">I dati dei prodotti sono inseriti da volontari: verifica sempre l'etichetta. Non sostituisco il parere del medico.</p>
+        {% endif %}
+        {% if m.strumenti %}
+        <details class="tools">
+          <summary>{{ icona('freccia') }}Strumenti utilizzati ({{ m.strumenti | length }})</summary>
+          <div class="tl">
+          {% for s in m.strumenti %}
+            <div>
+              <code class="nm">{{ s.nome }}</code>
+              <code>{% for k, v in (s.argomenti or {}).items() %}{{ k }}={{ v | tojson }}{% if not loop.last %}, {% endif %}{% endfor %}</code>
+              <span class="{{ {'ok': 'ok', 'vuoto': 'vu', 'errore': 'er'}.get(s.esito, 'vu') }}">{{ s.esito }}</span>
+              {% if s.durata_ms is not none %}<span class="ms">{{ s.durata_ms }} ms</span>{% endif %}
+            </div>
+          {% endfor %}
+          </div>
+        </details>
+        {% endif %}
       </div>
-    {% endfor %}
     </div>
-  </details>
-  {% endif %}
+  </div>
 </article>
 {% endif %}

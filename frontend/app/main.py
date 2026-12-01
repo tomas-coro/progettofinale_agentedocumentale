@@ -21,6 +21,8 @@ templates.env.filters["numero"] = formati.numero
 templates.env.filters["righe_100g"] = formati.righe_100g
 templates.env.filters["esito_allergene"] = formati.esito_allergene
 templates.env.filters["url_sicuro"] = formati.url_sicuro
+templates.env.filters["note"] = formati.note
+templates.env.filters["verdetto"] = formati.verdetto
 
 ESEMPI = [
     "Sono allergico alla frutta a guscio: quale biscotto posso comprare?",
@@ -49,13 +51,14 @@ async def non_trovata(request: Request, errore: backend.NonTrovata):
 
 @app.get("/", response_class=HTMLResponse)
 async def inizio(request: Request):
-    return pagina(request, "chat.html", conversazioni=await backend.elenco(), corrente=None, messaggi=[], esempi=ESEMPI)
+    return pagina(request, "chat.html", conversazioni=await backend.elenco(), corrente=None, messaggi=[], esempi=ESEMPI, allergeni_utente=[])
 
 
 @app.get("/c/{conv_id}", response_class=HTMLResponse)
 async def conversazione(request: Request, conv_id: uuid.UUID):
     conv = await backend.leggi(conv_id)
-    return pagina(request, "chat.html", conversazioni=await backend.elenco(), corrente=conv, messaggi=conv["messaggi"], esempi=ESEMPI)
+    return pagina(request, "chat.html", conversazioni=await backend.elenco(), corrente=conv, messaggi=conv["messaggi"], esempi=ESEMPI,
+                  allergeni_utente=conv.get("allergeni_utente") or [])
 
 
 @app.get("/c/{conv_id}/ultimo", response_class=HTMLResponse)
@@ -63,7 +66,7 @@ async def ultimo_messaggio(request: Request, conv_id: uuid.UUID):
     conv = await backend.leggi(conv_id)
     if not conv["messaggi"]:
         return HTMLResponse("", status_code=204)
-    return pagina(request, "_messaggio.html", m=conv["messaggi"][-1])
+    return pagina(request, "_messaggio.html", m=conv["messaggi"][-1], allergeni_utente=conv.get("allergeni_utente") or [])
 
 
 def solo_dizionari(valori) -> list[dict]:
@@ -72,14 +75,26 @@ def solo_dizionari(valori) -> list[dict]:
     return valori
 
 
+def corpo_con_elenco(corpo, chiave: str) -> list[dict]:
+    if not isinstance(corpo, dict):
+        raise HTTPException(status_code=422, detail="Atteso un oggetto.")
+    return solo_dizionari(corpo.get(chiave, []))
+
+
 @app.post("/render/fonti", response_class=HTMLResponse)
-async def render_fonti(request: Request, fonti: Annotated[list, Body()]):
-    return pagina(request, "_fonti.html", fonti=solo_dizionari(fonti))
+async def render_fonti(request: Request, corpo: Annotated[dict, Body()]):
+    testo = corpo.get("testo", "")
+    if not isinstance(testo, str):
+        raise HTTPException(status_code=422, detail="Il testo deve essere una stringa.")
+    return pagina(request, "_fonti.html", fonti=corpo_con_elenco(corpo, "fonti"), testo=testo)
 
 
 @app.post("/render/schede", response_class=HTMLResponse)
-async def render_schede(request: Request, schede: Annotated[list, Body()]):
-    return pagina(request, "_schede.html", schede=solo_dizionari(schede))
+async def render_schede(request: Request, corpo: Annotated[dict, Body()]):
+    allergeni = corpo.get("allergeni_utente", [])
+    if not isinstance(allergeni, list) or not all(isinstance(a, str) for a in allergeni):
+        raise HTTPException(status_code=422, detail="allergeni_utente deve essere un elenco di stringhe.")
+    return pagina(request, "_schede.html", schede=corpo_con_elenco(corpo, "schede"), allergeni_utente=allergeni)
 
 
 @app.get("/sidebar", response_class=HTMLResponse)

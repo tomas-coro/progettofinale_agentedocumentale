@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -29,8 +30,81 @@ ESITI_ALLERGENE = {
 }
 
 
-def markdown(testo: str) -> Markup:
-    return Markup(_markdown.render(testo or ""))
+RE_CITAZIONE = re.compile(r"\[([A-Za-z][A-Za-z0-9]*-[A-Za-z0-9.]+)\]")
+RE_SALTA = re.compile(r"(<pre[\s\S]*?</pre>|<code[\s\S]*?</code>|<[^>]+>)")
+
+TITOLI_VERDETTO = {
+    "presente": "Da evitare",
+    "tracce": "Possibili tracce",
+    "nv": "Non verificabile",
+    "assente": "Nessuna corrispondenza dichiarata",
+}
+
+
+def _citazioni_numerate(html: str, validi: set) -> tuple[str, list]:
+    ordine: list = []
+
+    def sostituisci(m):
+        identificativo = m.group(1)
+        if identificativo not in validi:
+            return m.group(0)
+        if identificativo not in ordine:
+            ordine.append(identificativo)
+        n = ordine.index(identificativo) + 1
+        return f'<button type="button" class="cit" data-id="{identificativo}" data-n="{n}" aria-label="Vai alla nota {n}">{n}</button>'
+
+    parti = RE_SALTA.split(html)
+    for i in range(0, len(parti), 2):
+        parti[i] = RE_CITAZIONE.sub(sostituisci, parti[i])
+    return "".join(parti), ordine
+
+
+def _fonti_per_id(fonti) -> dict:
+    per_id: dict = {}
+    for f in fonti or []:
+        if isinstance(f, dict):
+            per_id.setdefault(f.get("id"), f)
+    return per_id
+
+
+def markdown(testo: str, fonti=None) -> Markup:
+    html = _markdown.render(testo or "")
+    if fonti:
+        html, _ = _citazioni_numerate(html, set(_fonti_per_id(fonti)))
+    return Markup(html)
+
+
+def note(fonti, testo: str) -> list[dict]:
+    per_id = _fonti_per_id(fonti)
+    _, ordine = _citazioni_numerate(_markdown.render(testo or ""), set(per_id))
+    ordinate = [per_id[i] for i in ordine] + [f for i, f in per_id.items() if i not in ordine]
+    return [{"n": n, "fonte": f, "citata": f.get("id") in ordine} for n, f in enumerate(ordinate, 1)]
+
+
+def _elenco_nomi(nomi: list[str]) -> str:
+    return nomi[0] if len(nomi) == 1 else ", ".join(nomi[:-1]) + " e " + nomi[-1]
+
+
+def verdetto(scheda: dict, allergeni_utente) -> dict | None:
+    dichiarati = [a.strip().lower() for a in (allergeni_utente or []) if isinstance(a, str) and a.strip()]
+    if not dichiarati:
+        return None
+    esiti = {}
+    for a in scheda.get("allergeni") or []:
+        if isinstance(a, dict) and isinstance(a.get("nome"), str):
+            esiti[a["nome"].strip().lower()] = a.get("esito")
+    per_classe: dict[str, list[str]] = {"presente": [], "tracce": [], "nv": [], "assente": []}
+    for nome in dichiarati:
+        per_classe[esito_allergene(esiti.get(nome))[1]].append(nome)
+    if per_classe["presente"]:
+        classe, dettaglio = "presente", f"Contiene {_elenco_nomi(per_classe['presente'])}, che hai dichiarato"
+    elif per_classe["tracce"]:
+        classe, dettaglio = "tracce", f"Può contenere tracce di {_elenco_nomi(per_classe['tracce'])}"
+    elif per_classe["nv"]:
+        classe, dettaglio = "nv", f"Non ho il dato su {_elenco_nomi(per_classe['nv'])}: controlla l'etichetta"
+    else:
+        classe, dettaglio = "assente", f"Per {_elenco_nomi(per_classe['assente'])} il dato risulta assente. Controlla comunque l'etichetta"
+    return {"classe": classe, "titolo": TITOLI_VERDETTO[classe], "dettaglio": dettaglio}
 
 
 def quando(valore: str | datetime, adesso: datetime | None = None) -> str:

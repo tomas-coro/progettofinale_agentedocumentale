@@ -3,8 +3,8 @@ import httpx
 from tests.conftest import ALTRO_ID, ID, SCHEDA, messaggio
 
 
-def conversazione(messaggi):
-    return {"id": ID, "titolo": "Biscotti senza noci", "riassunto": None,
+def conversazione(messaggi, allergeni_utente=None):
+    return {"id": ID, "titolo": "Biscotti senza noci", "riassunto": None, "allergeni_utente": allergeni_utente or [],
             "creata_il": "2026-11-24T10:42:00+00:00", "aggiornata_il": "2026-11-24T10:42:00+00:00", "messaggi": messaggi}
 
 
@@ -152,23 +152,134 @@ def test_valori_nutrizionali_in_ordine_fisso():
 
 
 def test_render_schede_in_streaming_usa_lo_stesso_componente(client):
-    r = client.post("/render/schede", json=[SCHEDA])
+    r = client.post("/render/schede", json={"schede": [SCHEDA], "allergeni_utente": ["glutine"]})
     assert r.status_code == 200
     assert "Non verificabile" in r.text and 'aria-label="Nutri-Score B"' in r.text
+    assert "Da evitare" in r.text and "Contiene glutine, che hai dichiarato" in r.text
+
+
+def test_render_schede_senza_allergeni_dichiarati_non_da_verdetto(client):
+    r = client.post("/render/schede", json={"schede": [SCHEDA], "allergeni_utente": []})
+    assert 'class="stamp' not in r.text and "Biscotti integrali" in r.text
 
 
 def test_render_fonti_in_streaming_scarta_url_non_sicuri_ed_esegue_html_no(client):
     fonte = {"id": "lg-1", "documento": "<script>x</script>", "url": "javascript:alert(1)"}
-    r = client.post("/render/fonti", json=[fonte])
+    r = client.post("/render/fonti", json={"fonti": [fonte], "testo": "ok [lg-1]"})
     assert r.status_code == 200
-    assert "<script>" not in r.text and "javascript:" not in r.text and "[lg-1]" in r.text
+    assert "<script>" not in r.text and "javascript:" not in r.text and '<span class="nn">1</span>' in r.text
 
 
 def test_render_con_corpo_non_valido_da_422(client):
-    assert client.post("/render/fonti", json={"id": "x"}).status_code == 422
-    assert client.post("/render/schede", json=["testo"]).status_code == 422
+    assert client.post("/render/fonti", json=[]).status_code == 422
+    assert client.post("/render/fonti", json={"fonti": "x"}).status_code == 422
+    assert client.post("/render/fonti", json={"fonti": [], "testo": 5}).status_code == 422
+    assert client.post("/render/schede", json={"schede": ["testo"]}).status_code == 422
+    assert client.post("/render/schede", json={"schede": [], "allergeni_utente": [1]}).status_code == 422
 
 
 def test_render_elenco_vuoto_non_produce_html(client):
-    assert client.post("/render/fonti", json=[]).text.strip() == ""
-    assert client.post("/render/schede", json=[]).text.strip() == ""
+    assert client.post("/render/fonti", json={"fonti": []}).text.strip() == ""
+    assert client.post("/render/schede", json={"schede": []}).text.strip() == ""
+
+
+def test_pagina_mostra_il_verdetto_con_gli_allergeni_della_conversazione(client, be):
+    be.imposta("GET", f"/api/chat/{ID}", conversazione([messaggio(schede_prodotto=[SCHEDA])], ["glutine"]))
+    r = client.get(f"/c/{ID}")
+    assert "Da evitare" in r.text and 'class="bgrid con-margine"' in r.text
+
+
+def test_pagina_senza_allergeni_dichiarati_non_mostra_verdetto(client, be):
+    be.imposta("GET", f"/api/chat/{ID}", conversazione([messaggio(schede_prodotto=[SCHEDA])]))
+    assert 'class="stamp' not in client.get(f"/c/{ID}").text
+
+
+def test_ultimo_messaggio_ha_il_verdetto(client, be):
+    be.imposta("GET", f"/api/chat/{ID}", conversazione([messaggio(schede_prodotto=[SCHEDA])], ["latte"]))
+    assert "Non verificabile" in client.get(f"/c/{ID}/ultimo").text
+
+
+def test_risposta_senza_schede_non_riserva_il_margine(client, be):
+    be.imposta("GET", f"/api/chat/{ID}", conversazione([messaggio(contenuto="solo testo")]))
+    r = client.get(f"/c/{ID}")
+    assert 'class="bgrid"' in r.text and "con-margine" not in r.text
+
+
+FONTI = [{"id": "lg-1", "documento": "A"}, {"id": "lg-2", "documento": "B"}, {"id": "lg-3", "documento": "C"}]
+
+
+def test_citazioni_numerate_per_prima_comparsa_nel_testo():
+    from app.formati import markdown
+    html = str(markdown("Prima [lg-2], poi [lg-1], ancora [lg-2].", FONTI))
+    assert html.count('class="cit"') == 3
+    assert 'data-id="lg-2" data-n="1"' in html and 'data-id="lg-1" data-n="2"' in html
+    assert html.index('data-n="1"') < html.index('data-n="2"') < html.rindex('data-n="1"')
+
+
+def test_citazione_senza_fonte_resta_testo_e_non_inventa_note():
+    from app.formati import markdown, note
+    html = str(markdown("Dato [xx-9] e [lg-1].", FONTI))
+    assert "[xx-9]" in html and html.count('class="cit"') == 1
+    assert [r["fonte"]["id"] for r in note(FONTI, "Dato [xx-9] e [lg-1].")][0] == "lg-1"
+
+
+def test_citazioni_dentro_codice_non_diventano_numeri():
+    from app.formati import markdown
+    html = str(markdown("Scrivi `[lg-1]` ma anche [lg-2].", FONTI))
+    assert "<code>[lg-1]</code>" in html and html.count('class="cit"') == 1
+
+
+def test_note_ordinate_come_le_citazioni_poi_le_non_citate():
+    from app.formati import note
+    righe = note(FONTI, "Vale [lg-3] e [lg-1].")
+    assert [(r["n"], r["fonte"]["id"], r["citata"]) for r in righe] == [(1, "lg-3", True), (2, "lg-1", True), (3, "lg-2", False)]
+
+
+def test_citazioni_senza_fonti_non_cambiano_il_testo():
+    from app.formati import markdown
+    assert "[lg-1]" in str(markdown("Vedi [lg-1].", []))
+    assert "[lg-1]" in str(markdown("Vedi [lg-1]."))
+
+
+def scheda_con(*coppie):
+    return {"allergeni": [{"nome": n, "esito": e} for n, e in coppie]}
+
+
+def test_verdetto_assente_senza_allergeni_dichiarati():
+    from app.formati import verdetto
+    assert verdetto(scheda_con(("glutine", "contiene")), []) is None
+    assert verdetto(scheda_con(("glutine", "contiene")), None) is None
+
+
+def test_verdetto_rosso_se_contiene_un_allergene_dichiarato():
+    from app.formati import verdetto
+    v = verdetto(scheda_con(("glutine", "contiene"), ("latte", "assente")), ["Glutine", "latte"])
+    assert v["classe"] == "presente" and v["titolo"] == "Da evitare" and "glutine" in v["dettaglio"]
+
+
+def test_verdetto_elenca_piu_allergeni_presenti():
+    from app.formati import verdetto
+    v = verdetto(scheda_con(("glutine", "contiene"), ("latte", "contiene")), ["glutine", "latte"])
+    assert v["dettaglio"] == "Contiene glutine e latte, che hai dichiarato"
+
+
+def test_verdetto_arancio_per_le_tracce():
+    from app.formati import verdetto
+    assert verdetto(scheda_con(("glutine", "tracce")), ["glutine"])["classe"] == "tracce"
+
+
+def test_verdetto_grigio_se_il_dato_manca_o_non_e_verificabile():
+    from app.formati import verdetto
+    assert verdetto(scheda_con(("glutine", "non_verificabile")), ["glutine"])["classe"] == "nv"
+    assert verdetto(scheda_con(("latte", "assente")), ["glutine"])["classe"] == "nv"
+    assert verdetto({}, ["glutine"])["classe"] == "nv"
+    assert verdetto(scheda_con(("glutine", "boh")), ["glutine"])["classe"] == "nv"
+
+
+def test_verdetto_verde_solo_se_tutti_gli_allergeni_dichiarati_sono_assenti():
+    from app.formati import verdetto
+    ok = verdetto(scheda_con(("glutine", "assente"), ("latte", "assente")), ["glutine", "latte"])
+    assert ok["classe"] == "assente" and ok["titolo"] == "Nessuna corrispondenza dichiarata"
+    misto = verdetto(scheda_con(("glutine", "assente"), ("latte", "non_verificabile")), ["glutine", "latte"])
+    assert misto["classe"] == "nv"
+    assert verdetto(scheda_con(("glutine", "assente")), ["glutine", "uova"])["classe"] == "nv"

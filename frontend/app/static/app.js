@@ -178,12 +178,49 @@
   }
 
   const md = window.markdownit({ html: false });
+  const FORMA_CITAZIONE = "\\[([A-Za-z][A-Za-z0-9]*-[A-Za-z0-9.]+)\\]";
+
+  function bottoneCitazione(id, n) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "cit";
+    b.dataset.id = id;
+    b.dataset.n = String(n);
+    b.setAttribute("aria-label", `Vai alla nota ${n}`);
+    b.textContent = String(n);
+    return b;
+  }
+  function numeraCitazioni(radice, validi) {
+    const ordine = [];
+    const giro = document.createTreeWalker(radice, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement.closest("code, pre") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    const nodi = [];
+    while (giro.nextNode()) nodi.push(giro.currentNode);
+    nodi.forEach((n) => {
+      const testo = n.nodeValue;
+      const re = new RegExp(FORMA_CITAZIONE, "g");
+      const frammento = document.createDocumentFragment();
+      let ultimo = 0, trovata = false, m;
+      while ((m = re.exec(testo))) {
+        if (validi && !validi.has(m[1])) continue;
+        if (!ordine.includes(m[1])) ordine.push(m[1]);
+        frammento.append(testo.slice(ultimo, m.index), bottoneCitazione(m[1], ordine.indexOf(m[1]) + 1));
+        ultimo = m.index + m[0].length;
+        trovata = true;
+      }
+      if (!trovata) return;
+      frammento.append(testo.slice(ultimo));
+      n.replaceWith(frammento);
+    });
+  }
   const riduciMovimento = matchMedia("(prefers-reduced-motion: reduce)");
 
   function creaScrittore(el) {
     let coda = "", mostrato = "", attivo = false, inAttesa = [];
     function disegna() {
       el.innerHTML = md.render(mostrato);
+      numeraCitazioni(el, null);
       let ultimo = el;
       while (ultimo.lastElementChild && !["TABLE", "PRE"].includes(ultimo.lastElementChild.tagName)) ultimo = ultimo.lastElementChild;
       const cursore = document.createElement("span");
@@ -212,8 +249,9 @@
       svuotato() {
         return !coda && !attivo ? Promise.resolve() : new Promise((risolvi) => inAttesa.push(risolvi));
       },
-      senzaCursore() {
-        el.querySelectorAll(".cursore").forEach((c) => c.remove());
+      rifinisci(validi) {
+        el.innerHTML = md.render(mostrato);
+        numeraCitazioni(el, validi);
       },
     };
   }
@@ -237,9 +275,11 @@
     msgs.appendChild(utente);
 
     const attesa = nodo(
-      '<article class="a pending" aria-busy="true"><div class="att">' + mascotte("chew", "md") + '<span>Gnam sta cercando la risposta</span></div><div class="sk" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<article class="a pending" aria-busy="true">' + mascotte("chew", "sm") +
+      '<div class="ans"><div class="att"><span>Gnam sta cercando la risposta</span></div><div class="sk" aria-hidden="true"><i></i><i></i><i></i></div>' +
       '<div class="steps" role="status" aria-live="polite"></div>' +
-      '<div class="testo" hidden></div><div class="extra-schede"></div><div class="extra-fonti"></div></article>'
+      '<div class="bgrid"><aside class="margine extra-schede" aria-label="Prodotti" hidden></aside>' +
+      '<div class="col-testo"><div class="testo" hidden></div><div class="extra-fonti"></div></div></div></div></article>'
     );
     msgs.appendChild(attesa);
     vaiInFondo(true);
@@ -249,8 +289,9 @@
     const slot = { schede: attesa.querySelector(".extra-schede"), fonti: attesa.querySelector(".extra-fonti") };
     const scrittore = creaScrittore(live);
     let errore = null, concluso = false, dopoIlTesto = Promise.resolve(), mia = null;
+    let testoTotale = "", schedeRicevute = null, idFonti = new Set();
 
-    function mostraDopoIlTesto(percorso, dati, dove) {
+    function mostraDopoIlTesto(percorso, dati, dove, scopri) {
       dopoIlTesto = dopoIlTesto
         .then(() => scrittore.svuotato())
         .then(() => rendi(percorso, dati))
@@ -258,6 +299,7 @@
           const t = document.createElement("template");
           t.innerHTML = html.trim();
           dove.append(t.content);
+          if (scopri) scopri();
           if (dove.isConnected) vaiInFondo(false);
         })
         .catch((e) => console.error(e));
@@ -291,15 +333,26 @@
             if (riga) { riga.classList.remove("run"); riga.classList.add(ev.dati.esito === "errore" ? "ko" : "done"); }
           } else if (ev.nome === "token") {
             sk.hidden = true; passi.hidden = true; att.hidden = true; live.hidden = false;
+            testoTotale += ev.dati.testo;
             scrittore.aggiungi(ev.dati.testo);
           } else if (ev.nome === "fonti") {
-            if (Array.isArray(ev.dati) && ev.dati.length) mostraDopoIlTesto("/render/fonti", ev.dati, slot.fonti);
+            if (Array.isArray(ev.dati) && ev.dati.length) {
+              idFonti = new Set(ev.dati.map((f) => f.id));
+              mostraDopoIlTesto("/render/fonti", { fonti: ev.dati, testo: testoTotale }, slot.fonti);
+            }
           } else if (ev.nome === "schede_prodotto") {
-            if (Array.isArray(ev.dati) && ev.dati.length) mostraDopoIlTesto("/render/schede", ev.dati, slot.schede);
+            if (Array.isArray(ev.dati) && ev.dati.length) schedeRicevute = ev.dati;
           } else if (ev.nome === "errore") {
             errore = ev.dati.messaggio || "Errore sconosciuto.";
           } else if (ev.nome === "fine") {
             concluso = true;
+            if (schedeRicevute) {
+              const allergeni = Array.isArray(ev.dati.allergeni_utente) ? ev.dati.allergeni_utente : [];
+              mostraDopoIlTesto("/render/schede", { schede: schedeRicevute, allergeni_utente: allergeni }, slot.schede, () => {
+                slot.schede.hidden = false;
+                slot.schede.closest(".bgrid").classList.add("con-margine");
+              });
+            }
           }
           if (attesa.isConnected) vaiInFondo(false);
         }
@@ -314,7 +367,7 @@
     } else {
       await dopoIlTesto;
       await scrittore.svuotato();
-      scrittore.senzaCursore();
+      scrittore.rifinisci(idFonti);
       const finite = attesa.getAnimations({ subtree: true }).filter((an) => an.effect.getTiming().iterations !== Infinity);
       await Promise.allSettled(finite.map((an) => an.finished));
       if (attesa.isConnected) await sostituisciConSalvato(attesa, live, mia);
@@ -329,6 +382,19 @@
       vaiInFondo(true);
     }
   }
+
+  document.addEventListener("click", (e) => {
+    const colpita = e.target.closest(".cit, .note li");
+    if (!colpita || e.target.closest("a")) return;
+    const risposta = colpita.closest("article.a");
+    if (!risposta) return;
+    const n = colpita.dataset.n;
+    const eraAccesa = colpita.classList.contains("lit");
+    risposta.querySelectorAll(".lit").forEach((x) => x.classList.remove("lit"));
+    if (eraAccesa) return;
+    risposta.querySelectorAll(`[data-n="${n}"]`).forEach((x) => x.classList.add("lit"));
+    if (colpita.classList.contains("cit")) risposta.querySelector(`.note li[data-n="${n}"]`)?.scrollIntoView({ block: "nearest" });
+  });
 
   function mostraErrore(attesa, messaggio, testo) {
     const err = nodo(

@@ -1,4 +1,12 @@
 {% from "_icone.html" import icona %}
+{% set v = s | verdetto(allergeni_utente) %}
+{% if v %}
+<div class="stamp {{ v.classe }}" role="status">
+  <span class="vi">{{ icona({'presente': 'x', 'tracce': 'avviso', 'assente': 'ok', 'nv': 'domanda'}[v.classe]) }}</span>
+  <b>{{ v.titolo }}</b>
+  <small>{{ v.dettaglio }}</small>
+</div>
+{% endif %}
 <section class="scheda" aria-label="Scheda prodotto: {{ s.nome }}">
   <header>
     <div><b>{{ s.nome }}</b>{% if s.marca %}<span class="marca">{{ s.marca }}</span>{% endif %}</div>
@@ -12,9 +20,10 @@
   </header>
   {% set righe = s.per_100g | righe_100g %}
   {% if righe %}
+  <p class="per100">Valori per 100 g</p>
   <dl class="valori">
     {% for etichetta, valore, unita in righe %}
-    <div><dt>{{ etichetta }} <span class="per">100 g</span></dt><dd>{{ valore }}{% if unita %} {{ unita }}{% endif %}</dd></div>
+    <div><dt>{{ etichetta }}</dt><dd>{{ valore }}{% if unita %} {{ unita }}{% endif %}</dd></div>
     {% endfor %}
   </dl>
   {% endif %}
