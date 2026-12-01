@@ -22,6 +22,8 @@ def test_richiesta_valida():
         [],
         [{"ruolo": "assistente", "contenuto": "x"}],
         [{"ruolo": "utente", "contenuto": ""}],
+        [{"ruolo": "utente", "contenuto": "   "}],  # solo spazi
+        [{"ruolo": "utente", "contenuto": "\n\t "}],  # solo a capo e tabulazioni
     ],
 )
 def test_richiesta_non_valida(messaggi):

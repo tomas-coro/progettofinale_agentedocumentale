@@ -84,7 +84,14 @@ def test_sequenza_eventi(client_con_grafo_finto):
     assert fine["prodotti_recenti"] == [{"codice_a_barre": "0000000000001", "nome": "Frollini Dorati"}]
 
 
-@pytest.mark.parametrize("corpo", [{"messaggi": []}, {"messaggi": [{"ruolo": "assistente", "contenuto": "x"}]}])
+@pytest.mark.parametrize(
+    "corpo",
+    [
+        {"messaggi": []},
+        {"messaggi": [{"ruolo": "assistente", "contenuto": "x"}]},
+        {"messaggi": [{"ruolo": "utente", "contenuto": "   "}]},
+    ],
+)
 def test_richiesta_non_valida_422(client_con_grafo_finto, corpo):
     assert client_con_grafo_finto.post("/chat", json=corpo).status_code == 422
 

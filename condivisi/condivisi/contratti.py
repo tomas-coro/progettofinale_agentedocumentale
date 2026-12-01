@@ -65,6 +65,15 @@ class MessaggioChat(BaseModel):
     ruolo: Literal["utente", "assistente"]
     contenuto: str = Field(min_length=1)
 
+    @field_validator("contenuto")
+    @classmethod
+    def non_solo_spazi(cls, contenuto: str) -> str:
+        # Un messaggio di soli spazi o a capo è vuoto quanto "": lo rifiutiamo.
+        # Il testo resta com'è, controlliamo soltanto.
+        if not contenuto.strip():
+            raise ValueError("il messaggio non può contenere solo spazi")
+        return contenuto
+
 
 class ProdottoRecente(BaseModel):
     """Un prodotto visto di recente nella conversazione."""
