@@ -93,6 +93,35 @@ class ModelloRotto(BaseChatModel):
         raise openai.APIConnectionError(request=httpx.Request("POST", "http://lmstudio-finto/v1"))
 
 
+class ModelloCheCade(BaseChatModel):
+    """Emette alcune parole e poi simula la caduta di LM Studio a metà risposta."""
+
+    parole: list[str] = ["Ecco ", "la ", "risposta "]
+
+    @property
+    def _llm_type(self) -> str:
+        return "modello-che-cade"
+
+    def bind_tools(self, tools: Any, **kwargs: Any) -> "ModelloCheCade":
+        return self
+
+    def bind(self, **kwargs: Any) -> "ModelloCheCade":
+        return self
+
+    def _generate(self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **kwargs: Any) -> ChatResult:
+        raise openai.APIConnectionError(request=httpx.Request("POST", "http://lmstudio-finto/v1"))
+
+    def _stream(
+        self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **kwargs: Any
+    ) -> Iterator[ChatGenerationChunk]:
+        for parola in self.parole:
+            pezzo = ChatGenerationChunk(message=AIMessageChunk(content=parola))
+            if run_manager:
+                run_manager.on_llm_new_token(parola, chunk=pezzo)
+            yield pezzo
+        raise openai.APIConnectionError(request=httpx.Request("POST", "http://lmstudio-finto/v1"))
+
+
 def _json(argomenti: dict) -> str:
     """Gli argomenti delle tool_call in streaming viaggiano come testo JSON."""
     return json.dumps(argomenti)
