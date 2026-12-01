@@ -52,7 +52,7 @@ def test_scheda_prodotto_mostra_non_verificabile_mai_assente(client, be):
 
 
 def test_esito_allergene_sconosciuto_diventa_non_verificabile(client, be):
-    scheda = {**SCHEDA, "allergeni": [{"nome": "soia", "esito": "boh"}]}
+    scheda = {**SCHEDA, "allergeni": [{"allergene": "soia", "esito": "boh"}]}
     be.imposta("GET", f"/api/chat/{ID}", conversazione([messaggio(schede_prodotto=[scheda])]))
     assert "Soia: Non verificabile" in client.get(f"/c/{ID}").text
 
@@ -66,12 +66,13 @@ def test_nutriscore_assente_non_inventato(client, be):
 
 def test_fonti_e_url_sicuri(client, be):
     fonti = [
-        {"id": "lg-1", "documento": "CREA", "direttiva": "Dolci", "pagina": 41, "url": "https://esempio.it/x"},
-        {"id": "lg-2", "documento": "Altro", "direttiva": None, "pagina": None, "url": "javascript:alert(1)"},
+        {"documento": "CREA", "direttiva": 6, "titolo_direttiva": "Zuccheri", "sezione": "Dolci", "pagina": 41, "url": "https://esempio.it/x"},
+        {"documento": "Altro", "direttiva": 7, "titolo_direttiva": "Sale", "sezione": "x", "pagina": 12, "url": "javascript:alert(1)"},
     ]
     be.imposta("GET", f"/api/chat/{ID}", conversazione([messaggio(fonti=fonti)]))
     r = client.get(f"/c/{ID}")
     assert 'href="https://esempio.it/x"' in r.text and "p. 41" in r.text
+    assert "Direttiva 6: Zuccheri" in r.text
     assert "javascript:" not in r.text
 
 
@@ -376,8 +377,8 @@ def test_render_schede_senza_allergeni_dichiarati_non_da_verdetto(client):
 
 
 def test_render_fonti_in_streaming_scarta_url_non_sicuri_ed_esegue_html_no(client):
-    fonte = {"id": "lg-1", "documento": "<script>x</script>", "url": "javascript:alert(1)"}
-    r = client.post("/render/fonti", json={"fonti": [fonte], "testo": "ok [lg-1]"})
+    fonte = {"documento": "<script>x</script>", "direttiva": 1, "titolo_direttiva": "t", "sezione": "s", "pagina": 2, "url": "javascript:alert(1)"}
+    r = client.post("/render/fonti", json={"fonti": [fonte], "testo": "ok [Direttiva 1, p. 2]"})
     assert r.status_code == 200
     assert "<script>" not in r.text and "javascript:" not in r.text and '<span class="nn">1</span>' in r.text
 
@@ -417,61 +418,72 @@ def test_risposta_senza_schede_non_riserva_il_margine(client, be):
     assert 'class="bgrid"' in r.text and "con-margine" not in r.text
 
 
-FONTI = [{"id": "lg-1", "documento": "A"}, {"id": "lg-2", "documento": "B"}, {"id": "lg-3", "documento": "C"}]
+def fonte(direttiva, pagina, documento):
+    return {"documento": documento, "direttiva": direttiva, "titolo_direttiva": f"T{direttiva}", "sezione": "s", "pagina": pagina}
+
+
+FONTI = [fonte(1, 10, "A"), fonte(2, 20, "B"), fonte(3, 30, "C")]
 
 
 def test_citazioni_numerate_per_prima_comparsa_nel_testo():
     from app.formati import markdown
-    html = str(markdown("Prima [lg-2], poi [lg-1], ancora [lg-2].", FONTI))
+    html = str(markdown("Prima [Direttiva 2, p. 20], poi [Direttiva 1, p. 10], ancora [Direttiva 2, p. 20].", FONTI))
     assert html.count('class="cit"') == 3
-    assert 'data-id="lg-2" data-n="1"' in html and 'data-id="lg-1" data-n="2"' in html
+    assert 'data-id="d2-p20" data-n="1"' in html and 'data-id="d1-p10" data-n="2"' in html
     assert html.index('data-n="1"') < html.index('data-n="2"') < html.rindex('data-n="1"')
 
 
 def test_citazione_senza_fonte_resta_testo_e_non_inventa_note():
     from app.formati import markdown, note
-    html = str(markdown("Dato [xx-9] e [lg-1].", FONTI))
-    assert "[xx-9]" in html and html.count('class="cit"') == 1
-    assert [r["fonte"]["id"] for r in note(FONTI, "Dato [xx-9] e [lg-1].")][0] == "lg-1"
+    testo = "Dato [Direttiva 9, p. 99] e [Direttiva 1, p. 10]."
+    html = str(markdown(testo, FONTI))
+    assert "[Direttiva 9, p. 99]" in html and html.count('class="cit"') == 1
+    assert [r["id"] for r in note(FONTI, testo)][0] == "d1-p10"
 
 
 def test_citazioni_dentro_codice_non_diventano_numeri():
     from app.formati import markdown
-    html = str(markdown("Scrivi `[lg-1]` ma anche [lg-2].", FONTI))
-    assert "<code>[lg-1]</code>" in html and html.count('class="cit"') == 1
+    html = str(markdown("Scrivi `[Direttiva 1, p. 10]` ma anche [Direttiva 2, p. 20].", FONTI))
+    assert "<code>[Direttiva 1, p. 10]</code>" in html and html.count('class="cit"') == 1
 
 
 def test_note_ordinate_come_le_citazioni_poi_le_non_citate():
     from app.formati import note
-    righe = note(FONTI, "Vale [lg-3] e [lg-1].")
-    assert [(r["n"], r["fonte"]["id"], r["citata"]) for r in righe] == [(1, "lg-3", True), (2, "lg-1", True), (3, "lg-2", False)]
+    righe = note(FONTI, "Vale [Direttiva 3, p. 30] e [Direttiva 1, p. 10].")
+    assert [(r["n"], r["id"], r["citata"]) for r in righe] == [(1, "d3-p30", True), (2, "d1-p10", True), (3, "d2-p20", False)]
 
 
 def test_citazioni_senza_fonti_non_cambiano_il_testo():
     from app.formati import markdown
-    assert "[lg-1]" in str(markdown("Vedi [lg-1].", []))
-    assert "[lg-1]" in str(markdown("Vedi [lg-1]."))
+    assert "[Direttiva 1, p. 10]" in str(markdown("Vedi [Direttiva 1, p. 10].", []))
+    assert "[Direttiva 1, p. 10]" in str(markdown("Vedi [Direttiva 1, p. 10]."))
+
+
+def test_nome_allergene_leggibile():
+    from app.formati import nome_allergene
+    assert nome_allergene("frutta_a_guscio") == "frutta a guscio"
+    assert nome_allergene("altro:kiwi") == "kiwi"
 
 
 def scheda_con(*coppie):
-    return {"allergeni": [{"nome": n, "esito": e} for n, e in coppie]}
+    return {"allergeni": [{"allergene": n, "esito": e} for n, e in coppie]}
 
 
 def test_verdetto_assente_senza_allergeni_dichiarati():
     from app.formati import verdetto
-    assert verdetto(scheda_con(("glutine", "contiene")), []) is None
-    assert verdetto(scheda_con(("glutine", "contiene")), None) is None
+    assert verdetto(scheda_con(("glutine", "presente")), []) is None
+    assert verdetto(scheda_con(("glutine", "presente")), None) is None
 
 
 def test_verdetto_rosso_se_contiene_un_allergene_dichiarato():
     from app.formati import verdetto
-    v = verdetto(scheda_con(("glutine", "contiene"), ("latte", "assente")), ["Glutine", "latte"])
+    v = verdetto(scheda_con(("glutine", "presente"), ("latte", "assente")), ["Glutine", "latte"])
     assert v["classe"] == "presente" and v["titolo"] == "Da evitare" and "glutine" in v["dettaglio"]
 
 
 def test_verdetto_elenca_piu_allergeni_presenti():
     from app.formati import verdetto
-    v = verdetto(scheda_con(("glutine", "contiene"), ("latte", "contiene")), ["glutine", "latte"])
+    v = verdetto(scheda_con(("glutine", "presente"), ("latte", "presente")), ["glutine", "latte"])
     assert v["dettaglio"] == "Contiene glutine e latte, che hai dichiarato"
 
 
@@ -495,3 +507,10 @@ def test_verdetto_verde_solo_se_tutti_gli_allergeni_dichiarati_sono_assenti():
     misto = verdetto(scheda_con(("glutine", "assente"), ("latte", "non_verificabile")), ["glutine", "latte"])
     assert misto["classe"] == "nv"
     assert verdetto(scheda_con(("glutine", "assente")), ["glutine", "uova"])["classe"] == "nv"
+
+
+def risultato(titolo, testo, eliminata_il=None, nel_titolo=False, mid="m9"):
+    return {"id": ID, "titolo": titolo, "aggiornata_il": "2026-11-24T10:42:00+00:00", "fissata_il": None,
+            "posizione_fissata": None, "eliminata_il": eliminata_il, "nel_titolo": nel_titolo,
+            "corrispondenze": [{"id": mid, "ruolo": "utente", "contenuto": testo}] if testo else []}
+

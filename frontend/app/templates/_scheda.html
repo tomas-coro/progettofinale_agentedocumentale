@@ -10,15 +10,16 @@
 <section class="scheda" aria-label="Scheda prodotto: {{ s.nome }}">
   <header>
     <div><b>{{ s.nome }}</b>{% if s.marca %}<span class="marca">{{ s.marca }}</span>{% endif %}</div>
-    {% if s.nutriscore in ["A", "B", "C", "D", "E"] %}
-    <span class="ns" role="img" aria-label="Nutri-Score {{ s.nutriscore }}">
-      {% for l in ["A", "B", "C", "D", "E"] %}<span class="{{ l }}{% if l == s.nutriscore %} on{% endif %}">{{ l }}</span>{% endfor %}
+    {% set nutriscore = (s.nutriscore or "") | upper %}
+    {% if nutriscore in ["A", "B", "C", "D", "E"] %}
+    <span class="ns" role="img" aria-label="Nutri-Score {{ nutriscore }}">
+      {% for l in ["A", "B", "C", "D", "E"] %}<span class="{{ l }}{% if l == nutriscore %} on{% endif %}">{{ l }}</span>{% endfor %}
     </span>
     {% else %}
     <span class="ns-nd">Nutri-Score non disponibile</span>
     {% endif %}
   </header>
-  {% set righe = s.per_100g | righe_100g %}
+  {% set righe = s.valori_100g | righe_100g %}
   {% if righe %}
   <p class="per100">Valori per 100 g</p>
   <dl class="valori">
@@ -31,7 +32,7 @@
   <ul class="allergeni">
     {% for a in s.allergeni %}
     {% set testo, classe = a.esito | esito_allergene %}
-    <li><span class="al {{ classe }}">{{ icona({'presente': 'x', 'tracce': 'avviso', 'assente': 'ok', 'nv': 'domanda'}[classe]) }}{{ a.nome | capitalize }}: {{ testo }}</span></li>
+    <li><span class="al {{ classe }}">{{ icona({'presente': 'x', 'tracce': 'avviso', 'assente': 'ok', 'nv': 'domanda'}[classe]) }}{{ a.allergene | nome_allergene | capitalize }}: {{ testo }}</span></li>
     {% endfor %}
   </ul>
   {% endif %}

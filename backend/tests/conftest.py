@@ -27,8 +27,8 @@ def agente_finto(monkeypatch):
     risposta = {"eventi": []}
 
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/stato":
-            return httpx.Response(200, json={"agente": "ok", "modello": "ok", "mcp": "ok", "ricerca": "ok"})
+        if request.url.path == "/salute":
+            return httpx.Response(200, json={"agente": "ok", "modello": "ok", "mcp": "ok"})
         import json
         richieste.append(json.loads(request.content))
         return httpx.Response(200, text=sse_finto(risposta["eventi"]), headers={"content-type": "text/event-stream"})

@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS conversazioni (
 );
 
 ALTER TABLE conversazioni ADD COLUMN IF NOT EXISTS allergeni_utente jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE conversazioni ADD COLUMN IF NOT EXISTS prodotti_recenti jsonb NOT NULL DEFAULT '[]';
 ALTER TABLE conversazioni ADD COLUMN IF NOT EXISTS eliminata_il timestamptz;
 ALTER TABLE conversazioni ADD COLUMN IF NOT EXISTS fissata_il timestamptz;
 ALTER TABLE conversazioni ADD COLUMN IF NOT EXISTS posizione_fissata integer;

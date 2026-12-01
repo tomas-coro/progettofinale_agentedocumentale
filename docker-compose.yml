@@ -14,9 +14,11 @@ services:
       retries: 20
 
   agente:
-    build: ./agente-finto
+    build:
+      context: .
+      dockerfile: agente-finto/Dockerfile
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8001/stato', timeout=2)"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8001/salute', timeout=2)"]
       interval: 5s
       timeout: 3s
       retries: 10

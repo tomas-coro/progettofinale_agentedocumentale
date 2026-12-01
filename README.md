@@ -59,10 +59,10 @@ cd frontend && uv run pytest       # pagine, componenti, sicurezza dei contenuti
 
 | Componente | Stato |
 |---|---|
-| Contratti tra componenti | `docs/contratti.md`: API dell'agente approvata da Syria (24/11), ricerca ancora da approvare con Jiawei |
+| Contratti tra componenti | `condivisi/contratti.py` (di Syria, adottato il 1/12) e riassunto in `docs/contratti.md`; ricerca ancora da approvare con Jiawei |
 | Interfaccia web | scheletro funzionante: conversazioni, streaming con Markdown formattato in tempo reale, schede prodotto, fonti, strumenti, errori, tema, gesture |
 | Back-end e database | funzionanti con PostgreSQL |
-| Agente e server MCP | agente finto al suo posto, in attesa di Syria |
+| Agente e server MCP | l'agente finto parla già il contratto di Syria; l'agente vero e il server MCP (ramo `feature/agente`) vanno ancora uniti al compose |
 | Ingestion e retrieval | da iniziare (Jiawei) |
 | Docker Compose | 4 servizi: database, agente, back-end, front-end. Mancano Qdrant e server MCP |
 

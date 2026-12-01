@@ -26,6 +26,7 @@ templates.env.filters["esito_allergene"] = formati.esito_allergene
 templates.env.filters["url_sicuro"] = formati.url_sicuro
 templates.env.filters["note"] = formati.note
 templates.env.filters["verdetto"] = formati.verdetto
+templates.env.filters["nome_allergene"] = formati.nome_allergene
 
 ESEMPI = [
     "Sono allergico alla frutta a guscio: quale biscotto posso comprare?",

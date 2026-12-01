@@ -1,19 +1,24 @@
 import uuid
 
-FONTE = {"id": "lg-03.2", "documento": "CREA", "direttiva": "Dolci", "sezione": "x", "pagina": 41, "url": None}
-SCHEDA = {"codice_a_barre": "1", "nome": "Biscotti", "nutriscore": "B", "allergeni": []}
-USO = {"nome": "cerca_linee_guida", "argomenti": {}, "esito": "ok", "durata_ms": 5}
+FONTE = {"documento": "CREA", "direttiva": 6, "titolo_direttiva": "Zuccheri", "sezione": "x", "pagina": 41}
+SCHEDA = {"codice_a_barre": "1", "nome": "Biscotti", "marca": "M", "nutriscore": "b", "valori_100g": {}, "allergeni": None}
+USO = {"nome": "cerca_linee_guida", "argomenti": {}, "esito": "ok", "codice_errore": None, "durata_ms": 5}
 
 
-def eventi_ok():
+def eventi_ok(allergeni=None, prodotti=None):
     return [
-        ("strumento_inizio", {"nome": "cerca_linee_guida", "argomenti": {}}),
-        ("strumento_fine", {"nome": "cerca_linee_guida", "esito": "ok", "durata_ms": 5}),
+        ("strumento_inizio", {"id": "a1", "nome": "cerca_linee_guida", "argomenti": {}}),
+        ("strumento_fine", {"id": "a1", "nome": "cerca_linee_guida", "esito": "ok", "codice_errore": None, "durata_ms": 5}),
         ("token", {"testo": "Ciao "}),
         ("token", {"testo": "mondo"}),
-        ("fonti", [FONTE]),
-        ("schede_prodotto", [SCHEDA]),
-        ("fine", {"strumenti_usati": [USO], "riassunto": "riassunto nuovo"}),
+        ("fonti", {"fonti": [FONTE]}),
+        ("fine", {
+            "testo_completo": "Ciao mondo",
+            "allergeni_utente": allergeni if allergeni is not None else [],
+            "prodotti_recenti": prodotti if prodotti is not None else [],
+            "schede_prodotto": [SCHEDA],
+            "avvisi": [],
+        }),
     ]
 
 
@@ -252,17 +257,21 @@ def test_invio_messaggio_salva_tutto(client, agente_finto):
     assert assistente["schede_prodotto"] == [SCHEDA]
     assert assistente["strumenti"] == [USO]
     assert assistente["errore"] is False
-    assert richieste[0] == {"messaggio": "Quanto zucchero?", "cronologia": [], "riassunto": None, "allergeni_utente": []}
+    assert richieste[0] == {
+        "messaggi": [{"ruolo": "utente", "contenuto": "Quanto zucchero?"}],
+        "allergeni_utente": [],
+        "prodotti_recenti": [],
+    }
 
 
-def test_secondo_turno_manda_cronologia_e_riassunto(client, agente_finto):
+def test_secondo_turno_manda_cronologia_e_nuovo_messaggio(client, agente_finto):
     richieste, risposta = agente_finto
     risposta["eventi"] = eventi_ok()
     conv_id = client.post("/api/chat").json()["id"]
     client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "uno"})
     client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "due"})
-    assert richieste[1]["riassunto"] == "riassunto nuovo"
-    assert [m["contenuto"] for m in richieste[1]["cronologia"]] == ["uno", "Ciao mondo"]
+    assert [m["contenuto"] for m in richieste[1]["messaggi"]] == ["uno", "Ciao mondo", "due"]
+    assert richieste[1]["messaggi"][-1]["ruolo"] == "utente"
 
 
 def test_errore_dell_agente_salvato_come_messaggio(client, agente_finto):
@@ -282,7 +291,7 @@ def test_messaggi_in_errore_non_vanno_nella_cronologia(client, agente_finto):
     client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "uno"})
     risposta["eventi"] = eventi_ok()
     client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "due"})
-    assert [m["contenuto"] for m in richieste[-1]["cronologia"]] == ["uno"]
+    assert [m["contenuto"] for m in richieste[-1]["messaggi"]] == ["uno", "due"]
 
 
 def test_flusso_chiuso_senza_fine_e_un_errore(client, agente_finto):
@@ -308,9 +317,7 @@ def test_stato(client, agente_finto):
 
 
 def eventi_con_allergeni(allergeni):
-    eventi = eventi_ok()
-    eventi[-1] = ("fine", {"strumenti_usati": [USO], "riassunto": None, "allergeni_utente": allergeni})
-    return eventi
+    return eventi_ok(allergeni=allergeni)
 
 
 def test_allergeni_salvati_e_rimandati_al_turno_dopo(client, agente_finto):
@@ -339,7 +346,10 @@ def test_fine_senza_allergeni_non_cancella_quelli_salvati(client, agente_finto):
     conv_id = client.post("/api/chat").json()["id"]
     risposta["eventi"] = eventi_con_allergeni(["latte"])
     client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "uno"})
-    risposta["eventi"] = eventi_ok()
+    senza_campo = eventi_ok()
+    nome, fine = senza_campo[-1]
+    senza_campo[-1] = (nome, {k: v for k, v in fine.items() if k != "allergeni_utente"})
+    risposta["eventi"] = senza_campo
     client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "due"})
     assert client.get(f"/api/chat/{conv_id}").json()["allergeni_utente"] == ["latte"]
 
@@ -354,7 +364,7 @@ def test_allergeni_non_validi_nel_fine_vengono_ignorati(client, agente_finto):
     assert client.get(f"/api/chat/{conv_id}").json()["allergeni_utente"] == ["latte"]
 
 
-def test_errore_non_tocca_gli_allergeni(client, agente_finto):
+def test_errore_senza_campi_persistenti_non_tocca_gli_allergeni(client, agente_finto):
     _, risposta = agente_finto
     conv_id = client.post("/api/chat").json()["id"]
     risposta["eventi"] = eventi_con_allergeni(["latte"])
@@ -362,3 +372,44 @@ def test_errore_non_tocca_gli_allergeni(client, agente_finto):
     risposta["eventi"] = [("errore", {"codice": "errore_interno", "messaggio": "ko"})]
     client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "due"})
     assert client.get(f"/api/chat/{conv_id}").json()["allergeni_utente"] == ["latte"]
+
+
+def test_errore_con_allergeni_li_salva(client, agente_finto):
+    _, risposta = agente_finto
+    conv_id = client.post("/api/chat").json()["id"]
+    risposta["eventi"] = [("errore", {"codice": "limite_iterazioni", "messaggio": "ko", "allergeni_utente": ["uova"], "prodotti_recenti": []})]
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "sono allergico alle uova"})
+    assert client.get(f"/api/chat/{conv_id}").json()["allergeni_utente"] == ["uova"]
+
+
+PRODOTTO = {"codice_a_barre": "0000000000001", "nome": "Frollini Dorati"}
+
+
+def test_prodotti_recenti_salvati_e_rimandati_al_turno_dopo(client, agente_finto):
+    richieste, risposta = agente_finto
+    conv_id = client.post("/api/chat").json()["id"]
+    risposta["eventi"] = eventi_ok(prodotti=[PRODOTTO])
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "uno"})
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "due"})
+    assert richieste[0]["prodotti_recenti"] == []
+    assert richieste[1]["prodotti_recenti"] == [PRODOTTO]
+
+
+def test_prodotti_recenti_non_validi_vengono_ignorati(client, agente_finto):
+    richieste, risposta = agente_finto
+    conv_id = client.post("/api/chat").json()["id"]
+    risposta["eventi"] = eventi_ok(prodotti=[PRODOTTO])
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "uno"})
+    risposta["eventi"] = eventi_ok(prodotti=[{"nome": "senza codice"}])
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "due"})
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "tre"})
+    assert richieste[2]["prodotti_recenti"] == [PRODOTTO]
+
+
+def _chat_con(client, agente_finto, domanda):
+    _, risposta = agente_finto
+    risposta["eventi"] = eventi_ok()
+    conv_id = client.post("/api/chat").json()["id"]
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": domanda})
+    return conv_id
+

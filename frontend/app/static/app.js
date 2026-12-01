@@ -459,7 +459,8 @@
   }
 
   const md = window.markdownit({ html: false });
-  const FORMA_CITAZIONE = "\\[([A-Za-z][A-Za-z0-9]*-[A-Za-z0-9.]+)\\]";
+  const FORMA_CITAZIONE = "\\[Direttiva (\\d+), p\\. (\\d+)\\]";
+  const idFonte = (f) => `d${f.direttiva}-p${f.pagina}`;
 
   function bottoneCitazione(id, n) {
     const b = document.createElement("button");
@@ -484,9 +485,10 @@
       const frammento = document.createDocumentFragment();
       let ultimo = 0, trovata = false, m;
       while ((m = re.exec(testo))) {
-        if (validi && !validi.has(m[1])) continue;
-        if (!ordine.includes(m[1])) ordine.push(m[1]);
-        frammento.append(testo.slice(ultimo, m.index), bottoneCitazione(m[1], ordine.indexOf(m[1]) + 1));
+        const id = `d${m[1]}-p${m[2]}`;
+        if (validi && !validi.has(id)) continue;
+        if (!ordine.includes(id)) ordine.push(id);
+        frammento.append(testo.slice(ultimo, m.index), bottoneCitazione(id, ordine.indexOf(id) + 1));
         ultimo = m.index + m[0].length;
         trovata = true;
       }
@@ -679,16 +681,15 @@
             testoTotale += ev.dati.testo;
             scrittore.aggiungi(ev.dati.testo);
           } else if (ev.nome === "fonti") {
-            if (Array.isArray(ev.dati) && ev.dati.length) {
-              idFonti = new Set(ev.dati.map((f) => f.id));
-              fontiRicevute = ev.dati;
+            if (Array.isArray(ev.dati.fonti) && ev.dati.fonti.length) {
+              idFonti = new Set(ev.dati.fonti.map(idFonte));
+              fontiRicevute = ev.dati.fonti;
             }
-          } else if (ev.nome === "schede_prodotto") {
-            if (Array.isArray(ev.dati) && ev.dati.length) schedeRicevute = ev.dati;
           } else if (ev.nome === "errore") {
             errore = ev.dati.messaggio || "Errore sconosciuto.";
           } else if (ev.nome === "fine") {
             concluso = true;
+            if (Array.isArray(ev.dati.schede_prodotto) && ev.dati.schede_prodotto.length) schedeRicevute = ev.dati.schede_prodotto;
             componiFinale(ev.dati);
           }
           if (attesa.isConnected) vaiInFondo(false);

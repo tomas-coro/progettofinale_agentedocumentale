@@ -28,7 +28,7 @@ async def leggi_eventi(risposta: httpx.Response) -> AsyncIterator[tuple[str, dic
 async def chiedi_stream(agente_url: str, richiesta: dict) -> AsyncIterator[tuple[str, dict]]:
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT_STREAM) as client:
-            async with client.stream("POST", f"{agente_url}/chat/stream", json=richiesta) as risposta:
+            async with client.stream("POST", f"{agente_url}/chat", json=richiesta) as risposta:
                 if risposta.status_code != 200:
                     yield errore_evento(
                         "richiesta_non_valida" if risposta.status_code == 422 else "agente_errore",
@@ -48,8 +48,8 @@ async def chiedi_stream(agente_url: str, richiesta: dict) -> AsyncIterator[tuple
 async def stato_agente(agente_url: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=3.0) as client:
-            risposta = await client.get(f"{agente_url}/stato")
+            risposta = await client.get(f"{agente_url}/salute")
             risposta.raise_for_status()
             return risposta.json()
     except (httpx.HTTPError, ValueError):
-        return {"agente": "non_disponibile", "modello": "non_disponibile", "mcp": "non_disponibile", "ricerca": "non_disponibile"}
+        return {"agente": "non_raggiungibile", "modello": "non_raggiungibile", "mcp": "non_raggiungibile"}

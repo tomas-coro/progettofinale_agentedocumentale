@@ -28,7 +28,7 @@
               <code class="nm">{{ s.nome }}</code>
               <code>{% for k, v in (s.argomenti or {}).items() %}{{ k }}={{ v | tojson }}{% if not loop.last %}, {% endif %}{% endfor %}</code>
               <span class="{{ {'ok': 'ok', 'vuoto': 'vu', 'errore': 'er'}.get(s.esito, 'vu') }}">{{ s.esito }}</span>
-              {% if s.durata_ms is not none %}<span class="ms">{{ s.durata_ms }} ms</span>{% endif %}
+              {% if s.durata_ms is defined and s.durata_ms is not none %}<span class="ms">{{ s.durata_ms }} ms</span>{% endif %}
             </div>
           {% endfor %}
           </div>

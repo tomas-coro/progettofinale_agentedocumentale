@@ -12,10 +12,11 @@ CONV_RIGA = {"id": ID, "titolo": "Biscotti senza noci", "aggiornata_il": "2026-1
 ALTRA_RIGA = {"id": ALTRO_ID, "titolo": "Yogurt", "aggiornata_il": "2026-11-20T10:42:00+00:00"}
 
 SCHEDA = {
-    "codice_a_barre": "8000000000001", "nome": "Biscotti integrali", "marca": "Marca X", "nutriscore": "B",
-    "per_100g": {"energia_kcal": 430, "zuccheri": 18.5},
-    "allergeni": [{"nome": "frutta a guscio", "esito": "assente"}, {"nome": "latte", "esito": "non_verificabile"},
-                  {"nome": "glutine", "esito": "contiene"}],
+    "codice_a_barre": "8000000000001", "nome": "Biscotti integrali", "marca": "Marca X", "nutriscore": "b",
+    "valori_100g": {"energia_kcal": 430, "zuccheri": 18.5, "proteine": None},
+    "allergeni": [{"allergene": "frutta_a_guscio", "esito": "assente", "campo": None, "dettaglio": "x"},
+                  {"allergene": "latte", "esito": "non_verificabile", "campo": None, "dettaglio": "x"},
+                  {"allergene": "glutine", "esito": "presente", "campo": "allergens_tags", "dettaglio": "x"}],
 }
 
 

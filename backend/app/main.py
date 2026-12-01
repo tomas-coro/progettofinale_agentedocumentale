@@ -148,10 +148,9 @@ async def invia(
     if not testo:
         raise HTTPException(422, "Il messaggio è vuoto")
     richiesta = {
-        "messaggio": testo,
-        "cronologia": cronologia_per_agente(conv["messaggi"]),
-        "riassunto": conv["riassunto"],
+        "messaggi": cronologia_per_agente(conv["messaggi"]) + [{"ruolo": "utente", "contenuto": testo}],
         "allergeni_utente": conv["allergeni_utente"],
+        "prodotti_recenti": conv["prodotti_recenti"],
     }
     await r.aggiungi_messaggio(conv_id, "utente", testo)
     return StreamingResponse(
@@ -164,7 +163,7 @@ async def invia(
 async def flusso(r: Repository, conv_id: uuid.UUID, agente_url: str, richiesta: dict) -> AsyncIterator[bytes]:
     token: list[str] = []
     fonti: list = []
-    schede: list = []
+    strumenti: dict[str, dict] = {}
     fine: dict | None = None
     errore: dict | None = None
     try:
@@ -172,9 +171,13 @@ async def flusso(r: Repository, conv_id: uuid.UUID, agente_url: str, richiesta: 
             if nome == "token":
                 token.append(dati.get("testo", ""))
             elif nome == "fonti":
-                fonti = dati if isinstance(dati, list) else dati.get("fonti", [])
-            elif nome == "schede_prodotto":
-                schede = dati if isinstance(dati, list) else dati.get("schede_prodotto", [])
+                fonti = dati.get("fonti", [])
+            elif nome == "strumento_inizio":
+                strumenti[dati["id"]] = {"nome": dati["nome"], "argomenti": dati["argomenti"]}
+            elif nome == "strumento_fine":
+                strumenti.setdefault(dati["id"], {"nome": dati["nome"], "argomenti": {}}).update(
+                    esito=dati["esito"], codice_errore=dati.get("codice_errore"), durata_ms=dati["durata_ms"]
+                )
             elif nome == "fine":
                 fine = dati
             elif nome == "errore":
@@ -186,28 +189,39 @@ async def flusso(r: Repository, conv_id: uuid.UUID, agente_url: str, richiesta: 
             errore = {"codice": "flusso_interrotto", "messaggio": "L'agente ha chiuso il flusso senza concludere."}
             yield evento_sse("errore", errore)
     except asyncio.CancelledError:
-        await asyncio.shield(_salva(r, conv_id, token, fonti, schede, fine, {"codice": "interrotto", "messaggio": "Risposta interrotta."}))
+        await asyncio.shield(_salva(r, conv_id, token, fonti, list(strumenti.values()), fine, {"codice": "interrotto", "messaggio": "Risposta interrotta."}))
         raise
-    await _salva(r, conv_id, token, fonti, schede, fine, errore)
+    await _salva(r, conv_id, token, fonti, list(strumenti.values()), fine, errore)
 
 
-async def _salva(r, conv_id, token, fonti, schede, fine, errore) -> None:
+async def _salva_persistenti(r: Repository, conv_id: uuid.UUID, dati: dict) -> None:
+    allergeni = dati.get("allergeni_utente")
+    if isinstance(allergeni, list) and all(isinstance(a, str) for a in allergeni):
+        await r.imposta_allergeni(conv_id, allergeni)
+    prodotti = dati.get("prodotti_recenti")
+    if isinstance(prodotti, list) and all(
+        isinstance(p, dict) and isinstance(p.get("codice_a_barre"), str) and isinstance(p.get("nome"), str)
+        for p in prodotti
+    ):
+        await r.imposta_prodotti_recenti(conv_id, prodotti)
+
+
+async def _salva(r, conv_id, token, fonti, strumenti, fine, errore) -> None:
     if errore is not None:
         await r.aggiungi_messaggio(conv_id, "assistente", errore["messaggio"], errore=True)
+        await _salva_persistenti(r, conv_id, errore)
         return
+    testo = fine["testo_completo"] if isinstance(fine.get("testo_completo"), str) else "".join(token)
+    schede = fine.get("schede_prodotto")
     await r.aggiungi_messaggio(
         conv_id,
         "assistente",
-        "".join(token),
+        testo,
         fonti=fonti,
-        strumenti=fine.get("strumenti_usati", []),
-        schede_prodotto=schede,
+        strumenti=strumenti,
+        schede_prodotto=schede if isinstance(schede, list) else [],
     )
-    if "riassunto" in fine:
-        await r.imposta_riassunto(conv_id, fine["riassunto"])
-    allergeni = fine.get("allergeni_utente")
-    if isinstance(allergeni, list) and all(isinstance(a, str) for a in allergeni):
-        await r.imposta_allergeni(conv_id, allergeni)
+    await _salva_persistenti(r, conv_id, fine)
 
 
 @app.get("/api/stato")

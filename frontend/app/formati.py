@@ -24,14 +24,14 @@ ETICHETTE_100G = {
 }
 
 ESITI_ALLERGENE = {
-    "contiene": ("Contiene", "presente"),
+    "presente": ("Contiene", "presente"),
     "tracce": ("Tracce", "tracce"),
     "assente": ("Assente", "assente"),
     "non_verificabile": ("Non verificabile", "nv"),
 }
 
 
-RE_CITAZIONE = re.compile(r"\[([A-Za-z][A-Za-z0-9]*-[A-Za-z0-9.]+)\]")
+RE_CITAZIONE = re.compile(r"\[Direttiva (\d+), p\. (\d+)\]")
 RE_SALTA = re.compile(r"(<pre[\s\S]*?</pre>|<code[\s\S]*?</code>|<[^>]+>)")
 
 TITOLI_VERDETTO = {
@@ -46,7 +46,7 @@ def _citazioni_numerate(html: str, validi: set) -> tuple[str, list]:
     ordine: list = []
 
     def sostituisci(m):
-        identificativo = m.group(1)
+        identificativo = f"d{m.group(1)}-p{m.group(2)}"
         if identificativo not in validi:
             return m.group(0)
         if identificativo not in ordine:
@@ -60,12 +60,23 @@ def _citazioni_numerate(html: str, validi: set) -> tuple[str, list]:
     return "".join(parti), ordine
 
 
+def id_fonte(fonte: dict) -> str | None:
+    direttiva, pagina = fonte.get("direttiva"), fonte.get("pagina")
+    if isinstance(direttiva, int) and isinstance(pagina, int):
+        return f"d{direttiva}-p{pagina}"
+    return None
+
+
 def _fonti_per_id(fonti) -> dict:
     per_id: dict = {}
     for f in fonti or []:
-        if isinstance(f, dict):
-            per_id.setdefault(f.get("id"), f)
+        if isinstance(f, dict) and id_fonte(f):
+            per_id.setdefault(id_fonte(f), f)
     return per_id
+
+
+def nome_allergene(nome: str) -> str:
+    return nome.removeprefix("altro:").replace("_", " ")
 
 
 def markdown(testo: str, fonti=None) -> Markup:
@@ -79,7 +90,7 @@ def note(fonti, testo: str) -> list[dict]:
     per_id = _fonti_per_id(fonti)
     _, ordine = _citazioni_numerate(_markdown.render(testo or ""), set(per_id))
     ordinate = [per_id[i] for i in ordine] + [f for i, f in per_id.items() if i not in ordine]
-    return [{"n": n, "fonte": f, "citata": f.get("id") in ordine} for n, f in enumerate(ordinate, 1)]
+    return [{"n": n, "id": id_fonte(f), "fonte": f, "citata": id_fonte(f) in ordine} for n, f in enumerate(ordinate, 1)]
 
 
 def _elenco_nomi(nomi: list[str]) -> str:
@@ -92,11 +103,11 @@ def verdetto(scheda: dict, allergeni_utente) -> dict | None:
         return None
     esiti = {}
     for a in scheda.get("allergeni") or []:
-        if isinstance(a, dict) and isinstance(a.get("nome"), str):
-            esiti[a["nome"].strip().lower()] = a.get("esito")
+        if isinstance(a, dict) and isinstance(a.get("allergene"), str):
+            esiti[a["allergene"].strip().lower()] = a.get("esito")
     per_classe: dict[str, list[str]] = {"presente": [], "tracce": [], "nv": [], "assente": []}
     for nome in dichiarati:
-        per_classe[esito_allergene(esiti.get(nome))[1]].append(nome)
+        per_classe[esito_allergene(esiti.get(nome))[1]].append(nome_allergene(nome))
     if per_classe["presente"]:
         classe, dettaglio = "presente", f"Contiene {_elenco_nomi(per_classe['presente'])}, che hai dichiarato"
     elif per_classe["tracce"]:
@@ -139,8 +150,8 @@ def numero(valore) -> str:
     return f"{valore:.1f}".replace(".", ",")
 
 
-def righe_100g(per_100g: dict | None) -> list[tuple[str, str, str]]:
-    valori = per_100g or {}
+def righe_100g(valori_100g: dict | None) -> list[tuple[str, str, str]]:
+    valori = valori_100g or {}
     noti = [k for k in ETICHETTE_100G if k in valori]
     altri = sorted(k for k in valori if k not in ETICHETTE_100G)
     risultato = []
@@ -158,3 +169,4 @@ def url_sicuro(url) -> str | None:
     if isinstance(url, str) and url.startswith(("http://", "https://")):
         return url
     return None
+
