@@ -446,7 +446,7 @@ a.brand { color: inherit; }
 .main[data-vuoto] .msgs { flex: 0 0 auto; overflow: visible; padding: 0 24px 8px; }
 .main[data-vuoto] .comp { padding: 16px max(24px, calc((100% - 680px) / 2)) 0; }
 .main[data-vuoto] .comp textarea { min-height: 68px; }
-.empty { display: grid; justify-items: center; gap: 2px; max-width: 640px; margin: 0 auto; padding: 0; text-align: center; color: var(--mute); }
+.empty { display: grid; justify-items: center; gap: 2px; max-width: 640px; margin: 0 auto; padding: 52px 0 0; text-align: center; color: var(--mute); }
 .empty .gnam-tocca { margin-bottom: 6px; }
 .empty .gnam.xl { width: 84px; margin-bottom: 0; }
 .saluto { font-family: var(--fd); font-weight: 500; font-size: 2rem; line-height: 1.1; color: var(--ink); }

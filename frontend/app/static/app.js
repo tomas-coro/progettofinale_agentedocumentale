@@ -462,9 +462,10 @@
   function adattaSegnaposto() { campo.placeholder = mobile.matches ? "Scrivi una domanda" : SEGNAPOSTO_LUNGO; }
   adattaSegnaposto();
   mobile.addEventListener("change", adattaSegnaposto);
-  const listaIdee = document.getElementById("idee-lista");
+  let listaIdee = document.getElementById("idee-lista");
   let giroIdee = 0;
   function mostraIdee() {
+    listaIdee = document.getElementById("idee-lista");
     if (!listaIdee) return;
     const tutte = [...listaIdee.querySelectorAll(".idea")];
     const n = tutte.length;
@@ -479,15 +480,17 @@
     });
   }
   mostraIdee();
-  const saluto = document.getElementById("saluto");
-  if (saluto) {
+  function impostaSaluto() {
+    const saluto = document.getElementById("saluto");
+    if (!saluto) return;
     const ora = new Date().getHours();
     saluto.textContent = ora >= 5 && ora < 12 ? "Buongiorno!" : ora >= 12 && ora < 18 ? "Buon pomeriggio!" : ora >= 18 && ora < 22 ? "Buonasera!" : "Buonanotte!";
   }
+  impostaSaluto();
   document.addEventListener("click", (e) => {
     const idea = e.target.closest(".idea");
     if (idea && !inCorso) { campo.value = idea.dataset.testo; adattaCampo(); campo.focus(); return; }
-    if (e.target.closest("#altre-idee")) { giroIdee = (giroIdee + 3) % listaIdee.children.length; mostraIdee(); }
+    if (e.target.closest("#altre-idee") && listaIdee) { giroIdee = (giroIdee + 3) % listaIdee.children.length; mostraIdee(); }
   });
 
   /* scorrimento */
@@ -928,6 +931,13 @@
       else n.classList.add("fermo");
     });
     msgs.replaceChildren(...nuovi);
+    document.getElementById("idee")?.remove();
+    const ideeNuove = doc.getElementById("idee");
+    if (ideeNuove) { principale.setAttribute("data-vuoto", ""); principale.append(document.importNode(ideeNuove, true)); }
+    else principale.removeAttribute("data-vuoto");
+    giroIdee = 0;
+    mostraIdee();
+    impostaSaluto();
     titoloH.textContent = doc.querySelector(".mh h2").textContent;
     document.title = doc.title;
     app.dataset.conv = id;
