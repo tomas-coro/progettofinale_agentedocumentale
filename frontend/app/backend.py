@@ -70,6 +70,10 @@ async def rinomina(conv_id: uuid.UUID, titolo: str) -> dict:
     return (await _richiesta("PATCH", f"/api/chat/{conv_id}", json={"titolo": titolo})).json()
 
 
+async def imposta_allergeni(conv_id: uuid.UUID, allergeni: list[str]) -> list[str]:
+    return (await _richiesta("PUT", f"/api/chat/{conv_id}/allergeni", json={"allergeni": allergeni})).json()["allergeni"]
+
+
 async def fissa(conv_id: uuid.UUID, fissata: bool) -> dict:
     return (await _richiesta("PATCH", f"/api/chat/{conv_id}", json={"fissata": fissata})).json()
 

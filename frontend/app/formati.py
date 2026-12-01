@@ -76,6 +76,19 @@ def _fonti_per_id(fonti) -> dict:
     return per_id
 
 
+ALLERGENI_MENU = [{"k": k, "nome": k.replace("_", " ")} for k in (
+    "glutine", "crostacei", "uova", "pesce", "arachidi", "soia", "latte",
+    "frutta_a_guscio", "sedano", "senape", "sesamo", "solfiti", "lupini", "molluschi",
+)]
+
+
+def allergeni_validi(valori) -> list[str]:
+    ammessi = {a["k"] for a in ALLERGENI_MENU}
+    if not isinstance(valori, list) or not all(isinstance(v, str) and (v in ammessi or v.startswith("altro:")) for v in valori):
+        raise ValueError("Allergeni non validi")
+    return valori
+
+
 def nome_allergene(nome: str) -> str:
     return nome.removeprefix("altro:").replace("_", " ")
 

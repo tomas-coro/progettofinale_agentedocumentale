@@ -732,6 +732,7 @@
             });
           }
           if (fontiRicevute) await compari("/render/fonti", { fonti: fontiRicevute, testo: testoTotale }, slot.fonti, PEZZI_FONTI);
+          await mostraRicordati(mia, dati.allergeni_utente);
         })
         .catch((e) => console.error(e));
     }
@@ -873,6 +874,100 @@
     }
     segnaLive();
   }
+  /* allergeni che Gnam ricorda */
+  const boxRicorda = document.getElementById("ricorda-box");
+  const ELENCO_ALLERGENI = JSON.parse(boxRicorda.dataset.elenco || "[]");
+  let menuAll = null, scrimAll = null;
+  function allergeniMostrati() { return [...boxRicorda.querySelectorAll(".rchip")].map((li) => li.dataset.k); }
+  function nomeAllergene(k) {
+    const voce = ELENCO_ALLERGENI.find((e) => e.k === k);
+    return voce ? voce.nome : k.replace(/^altro:/, "").replace(/_/g, " ");
+  }
+  function chiudiMenuAll() {
+    menuAll?.remove(); scrimAll?.remove();
+    menuAll = scrimAll = null;
+    delete app.dataset.foglio;
+    document.getElementById("piu-allergene")?.setAttribute("aria-expanded", "false");
+  }
+  function disegnaRicorda(html, nuovi) {
+    chiudiMenuAll();
+    boxRicorda.innerHTML = html;
+    if (riduciMovimento.matches) return;
+    nuovi.forEach((k) => boxRicorda.querySelector(`.rchip[data-k="${CSS.escape(k)}"]`)?.classList.add("nasce"));
+  }
+  async function salvaAllergeni(lista, nuovi, testo) {
+    const id = app.dataset.conv;
+    if (!id) return;
+    try {
+      const r = await fetch(`/c/${id}/allergeni`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ allergeni: lista }) });
+      if (!r.ok) throw new Error(`Risposta ${r.status}`);
+      const html = await r.text();
+      if (app.dataset.conv !== id) return;
+      disegnaRicorda(html, nuovi);
+      mostraToast({ testo });
+    } catch (e) {
+      mostraToast({ testo: "Non sono riuscito a salvare gli allergeni. Riprova.", errore: true });
+    }
+  }
+  async function mostraRicordati(id, lista) {
+    if (!Array.isArray(lista) || app.dataset.conv !== id) return;
+    const prima = allergeniMostrati();
+    const nuovi = lista.filter((k) => !prima.includes(k));
+    const uguale = boxRicorda.firstElementChild && nuovi.length === 0 && prima.length === lista.length;
+    if (uguale) return;
+    const r = await fetch("/render/ricorda", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ allergeni_utente: lista }) });
+    if (!r.ok) throw new Error(`Risposta ${r.status}`);
+    const html = await r.text();
+    if (app.dataset.conv !== id) return;
+    disegnaRicorda(html, nuovi);
+    if (nuovi.length) mostraToast({ testo: "Gnam ha segnato: " + nuovi.map(nomeAllergene).join(", ") });
+  }
+  function apriMenuAll(bottone) {
+    chiudiMenuAll();
+    nascondiToast();
+    const presenti = allergeniMostrati();
+    const liberi = ELENCO_ALLERGENI.filter((e) => !presenti.includes(e.k));
+    menuAll = document.createElement("div");
+    menuAll.className = "menu-all";
+    menuAll.setAttribute("role", "menu");
+    menuAll.setAttribute("aria-label", "Aggiungi un allergene");
+    menuAll.innerHTML = '<p class="mt">Aggiungi un allergene</p><div class="ml">' +
+      (liberi.length ? liberi.map((e) => `<button type="button" class="vo" role="menuitem" data-k="${esc(e.k)}">${esc(e.nome.charAt(0).toUpperCase() + e.nome.slice(1))}</button>`).join("") : '<p class="nessuno">Li hai già tutti.</p>') + "</div>";
+    if (mobile.matches) {
+      scrimAll = document.createElement("div");
+      scrimAll.className = "scrim-all";
+      app.append(scrimAll);
+      app.dataset.foglio = "open";
+    }
+    app.append(menuAll);
+    if (!mobile.matches) {
+      const r = bottone.getBoundingClientRect();
+      menuAll.style.left = Math.max(8, Math.min(r.left, innerWidth - menuAll.offsetWidth - 8)) + "px";
+      menuAll.style.top = (r.bottom + 6) + "px";
+    }
+    bottone.setAttribute("aria-expanded", "true");
+    (menuAll.querySelector(".vo") || menuAll).focus();
+  }
+  document.addEventListener("click", (e) => {
+    const togli = e.target.closest("#ricorda-box .rchip .x");
+    if (togli) {
+      const li = togli.closest(".rchip"), k = li.dataset.k;
+      const resto = allergeniMostrati().filter((x) => x !== k);
+      const salva = () => salvaAllergeni(resto, [], "Tolto: " + nomeAllergene(k));
+      if (riduciMovimento.matches) salva();
+      else { li.classList.remove("nasce"); li.classList.add("esce"); setTimeout(salva, 180); }
+      return;
+    }
+    const piu = e.target.closest("#piu-allergene");
+    if (piu) { menuAll ? chiudiMenuAll() : apriMenuAll(piu); return; }
+    const voce = e.target.closest(".menu-all .vo");
+    if (voce) { const k = voce.dataset.k; chiudiMenuAll(); salvaAllergeni([...allergeniMostrati(), k], [k], "Aggiunto: " + nomeAllergene(k)); return; }
+    if (menuAll && !e.target.closest(".menu-all")) chiudiMenuAll();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && menuAll) { const b = document.getElementById("piu-allergene"); chiudiMenuAll(); b?.focus(); }
+  });
+
   /* cambio conversazione senza ricaricare la pagina */
   const RE_URL = /^\/(?:c\/([0-9a-f-]{36}))?$/i;
   const slot = document.getElementById("slot");
@@ -931,6 +1026,8 @@
       else n.classList.add("fermo");
     });
     msgs.replaceChildren(...nuovi);
+    chiudiMenuAll();
+    boxRicorda.innerHTML = doc.getElementById("ricorda-box")?.innerHTML ?? "";
     document.getElementById("idee")?.remove();
     const ideeNuove = doc.getElementById("idee");
     if (ideeNuove) { principale.setAttribute("data-vuoto", ""); principale.append(document.importNode(ideeNuove, true)); }

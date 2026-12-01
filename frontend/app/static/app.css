@@ -488,3 +488,41 @@ a.brand { color: inherit; }
   .idea[data-pos="2"] { border-bottom: 0; }
   .idea[data-pos="3"], .idea[data-pos="4"], .idea[data-pos="5"] { display: none; }
 }
+
+.ricorda { display: flex; align-items: center; gap: 4px 8px; padding: 0 16px 10px; border-bottom: 1px solid var(--line); }
+.ricorda .rl { display: flex; align-items: center; gap: 8px; min-height: 46px; flex: none; }
+.ricorda .rl .gnam { width: 34px; }
+.ricorda .rl b { font-family: var(--fd); font-weight: 500; font-size: .98rem; color: var(--ink); }
+.rchips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.rchips li { display: flex; align-items: center; }
+.rchip { transform-origin: 50% 0; --r-bordo: #bf9a3c; --r-fondo: #f3e2ae; --r-ink: #4f3a08; }
+:root[data-theme="dark"] .rchip { --r-bordo: #b08a2e; --r-fondo: #4a3d17; --r-ink: #f1dfa6; }
+.rchip .sl { display: block; clip-path: polygon(11px 0, 100% 0, 100% 100%, 11px 100%, 0 50%); background: var(--r-bordo); padding: 1.5px 1.5px 1.5px 0; }
+.rchip .in { position: relative; display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 3px 0 23px; white-space: nowrap; font-weight: 600; font-size: .8rem; color: var(--r-ink); background: var(--r-fondo); clip-path: polygon(11px 0, 100% 0, 100% 100%, 11px 100%, 0 50%); }
+.rchip .in::before { content: ""; position: absolute; left: 11px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 1.2px var(--r-bordo); }
+.rchip .x { position: relative; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: .65; }
+.rchip .x:hover { opacity: 1; background: rgba(79, 58, 8, .14); }
+.rchip .x::after { content: ""; position: absolute; inset: -9px -6px; }
+.rchip .x svg { width: 13px; height: 13px; stroke-width: 2.4; }
+.rchip.nasce { animation: rc-giu .55s var(--ease); }
+.rchip.esce { animation: rc-su .18s ease-in forwards; }
+@keyframes rc-giu { 0% { transform: translateY(-22px) scaleY(.5); opacity: 0; } 55% { transform: translateY(4px) scaleY(1.06); opacity: 1; } 100% { transform: none; } }
+@keyframes rc-su { to { transform: translateY(-12px) scale(.8); opacity: 0; } }
+.piu { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1.5px dashed var(--mute); border-radius: 12px; background: none; color: var(--mute); transition: border-color .15s, color .15s, background .15s; }
+.piu:hover, .piu[aria-expanded="true"] { border-color: var(--acc); color: var(--acc); background: rgba(47, 107, 58, .08); }
+.menu-all { position: fixed; z-index: 30; width: 260px; max-height: min(340px, 70dvh); overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--surf); box-shadow: 0 12px 32px rgba(0, 0, 0, .22); animation: pal-sale var(--t-veloce) var(--ease); }
+.menu-all .mt { margin: 6px 8px; font-weight: 700; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
+.menu-all .ml { display: flex; flex-direction: column; }
+.menu-all .vo { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; font-weight: 600; text-align: left; }
+.menu-all .vo:hover, .menu-all .vo:focus-visible { background: var(--surf2); }
+.menu-all .nessuno { margin: 0; padding: 12px; color: var(--mute); font-size: .86rem; }
+.scrim-all { position: fixed; inset: 0; z-index: 29; background: rgba(20, 28, 18, .4); }
+.app[data-foglio="open"] .msgs { overflow: hidden; }
+@media (max-width: 760px) {
+  .ricorda { flex-wrap: wrap; padding-bottom: 12px; }
+  .ricorda .rl { width: 100%; min-height: 40px; }
+  .rchips { flex: 1 1 100%; }
+  .menu-all { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-height: 70dvh; padding: 10px 14px max(18px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; }
+  .menu-all .ml { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .rchip.nasce, .rchip.esce, .menu-all { animation: none !important; } }

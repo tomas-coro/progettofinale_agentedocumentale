@@ -55,6 +55,7 @@
       <span class="slot" id="slot">{{ mascotte("hap", "md") }}</span>
       <a class="ic plus" href="/" aria-label="Nuova chat">{{ icona('nuova') }}</a>
     </header>
+    <div class="ricorda-box" id="ricorda-box" data-elenco='{{ ALLERGENI_MENU | tojson }}'>{% if allergeni_utente or messaggi %}{% include "_ricorda.html" %}{% endif %}</div>
     <div class="carica" id="carica" hidden role="status">{{ mascotte("chew", "md") }}<span>Gnam rilegge la chat</span></div>
 
     <div class="msgs" id="msgs" role="log" aria-label="Conversazione" aria-live="off">

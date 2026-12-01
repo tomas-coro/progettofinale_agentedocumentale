@@ -25,6 +25,8 @@ templates.env.filters["righe_100g"] = formati.righe_100g
 templates.env.filters["esito_allergene"] = formati.esito_allergene
 templates.env.filters["url_sicuro"] = formati.url_sicuro
 templates.env.filters["note"] = formati.note
+templates.env.filters["nome_allergene"] = formati.nome_allergene
+templates.env.globals["ALLERGENI_MENU"] = formati.ALLERGENI_MENU
 templates.env.filters["verdetto"] = formati.verdetto
 templates.env.filters["nome_allergene"] = formati.nome_allergene
 templates.env.filters["evidenzia"] = formati.evidenzia
@@ -114,6 +116,25 @@ async def render_schede(request: Request, corpo: Annotated[dict, Body()]):
     if not isinstance(allergeni, list) or not all(isinstance(a, str) for a in allergeni):
         raise HTTPException(status_code=422, detail="allergeni_utente deve essere un elenco di stringhe.")
     return pagina(request, "_schede.html", schede=corpo_con_elenco(corpo, "schede"), allergeni_utente=allergeni)
+
+
+@app.post("/render/ricorda", response_class=HTMLResponse)
+async def render_ricorda(request: Request, corpo: dict = Body(...)):
+    try:
+        allergeni = formati.allergeni_validi(corpo.get("allergeni_utente", []))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="allergeni_utente deve essere un elenco di allergeni noti.")
+    return pagina(request, "_ricorda.html", allergeni_utente=allergeni)
+
+
+@app.put("/c/{conv_id}/allergeni", response_class=HTMLResponse)
+async def imposta_allergeni(request: Request, conv_id: uuid.UUID, corpo: dict = Body(...)):
+    try:
+        allergeni = formati.allergeni_validi(corpo.get("allergeni", []))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="allergeni deve essere un elenco di allergeni noti.")
+    salvati = await backend.imposta_allergeni(conv_id, allergeni)
+    return pagina(request, "_ricorda.html", allergeni_utente=salvati)
 
 
 @app.get("/cerca", response_class=HTMLResponse)

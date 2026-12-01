@@ -546,3 +546,43 @@ def test_cerca_senza_risultati_lo_dice_e_con_meno_di_due_lettere_non_chiama_il_b
 def test_cerca_con_backend_giu_da_errore_visibile(client, be):
     be.imposta("GET", "/api/chat/cerca", {"detail": "boom"}, stato=500)
     assert client.get("/cerca", params={"q": "olio"}, headers={"HX-Request": "true"}).status_code == 503
+
+
+def test_home_non_mostra_la_striscia_gnam_ricorda(client, be):
+    r = client.get("/")
+    assert 'id="ricorda-box"' in r.text and "Gnam ricorda:" not in r.text
+
+
+def test_conversazione_mostra_gli_allergeni_ricordati_con_il_piu(client, be):
+    be.imposta("GET", f"/api/chat/{ID}", {**CONV_RIGA, "messaggi": [messaggio("utente", "ciao")], "allergeni_utente": ["frutta_a_guscio", "altro:kiwi"]})
+    r = client.get(f"/c/{ID}")
+    assert "Gnam ricorda:" in r.text
+    assert 'data-k="frutta_a_guscio"' in r.text and "frutta a guscio" in r.text
+    assert "kiwi" in r.text and 'id="piu-allergene"' in r.text
+
+
+def test_conversazione_con_messaggi_senza_allergeni_ha_comunque_il_piu(client, be):
+    be.imposta("GET", f"/api/chat/{ID}", {**CONV_RIGA, "messaggi": [messaggio("utente", "ciao")], "allergeni_utente": []})
+    r = client.get(f"/c/{ID}")
+    assert "Gnam ricorda:" in r.text and 'id="piu-allergene"' in r.text and 'class="rchip"' not in r.text
+
+
+def test_imposta_allergeni_salva_nel_backend_e_rende_i_chip(client, be):
+    be.imposta("PUT", f"/api/chat/{ID}/allergeni", {"allergeni": ["latte", "uova"]})
+    r = client.put(f"/c/{ID}/allergeni", json={"allergeni": ["latte", "uova"]})
+    assert r.status_code == 200
+    assert ("PUT", f"/api/chat/{ID}/allergeni") in be.chiamate
+    assert 'data-k="latte"' in r.text and 'data-k="uova"' in r.text
+
+
+def test_imposta_allergeni_rifiuta_nomi_sconosciuti_senza_toccare_il_backend(client, be):
+    r = client.put(f"/c/{ID}/allergeni", json={"allergeni": ["<script>"]})
+    assert r.status_code == 422
+    assert ("PUT", f"/api/chat/{ID}/allergeni") not in be.chiamate
+    assert client.put(f"/c/{ID}/allergeni", json={"allergeni": "latte"}).status_code == 422
+
+
+def test_render_ricorda_non_esegue_html(client, be):
+    r = client.post("/render/ricorda", json={"allergeni_utente": ["altro:<b>x</b>"]})
+    assert r.status_code == 200 and "<b>x</b>" not in r.text and "&lt;b&gt;" in r.text
+    assert client.post("/render/ricorda", json={"allergeni_utente": [3]}).status_code == 422
