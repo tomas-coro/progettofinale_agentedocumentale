@@ -1,8 +1,9 @@
+import re
 import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .config import MESSAGGIO_MAX_CARATTERI
 
@@ -34,6 +35,22 @@ class RisultatoRicerca(ConversazioneRiga):
 
 class OrdineFissate(BaseModel):
     ids: list[uuid.UUID] = Field(max_length=50)
+
+
+class AllergeniUtente(BaseModel):
+    allergeni: list[str] = Field(max_length=30)
+
+    @field_validator("allergeni")
+    @classmethod
+    def nomi_validi(cls, valore: list[str]) -> list[str]:
+        puliti = []
+        for nome in valore:
+            nome = nome.strip().lower()
+            if not re.fullmatch(r"[a-z_]{2,40}|altro:[^\s].{0,60}", nome):
+                raise ValueError(f"Nome di allergene non valido: {nome!r}")
+            if nome not in puliti:
+                puliti.append(nome)
+        return puliti
 
 
 class ElencoId(BaseModel):

@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 
 from . import agente, config
-from .modelli import Conversazione, ConversazioneCestino, ConversazioneRiga, ElencoId, Modifica, NuovoMessaggio, OrdineFissate, RisultatoRicerca
+from .modelli import AllergeniUtente, Conversazione, ConversazioneCestino, ConversazioneRiga, ElencoId, Modifica, NuovoMessaggio, OrdineFissate, RisultatoRicerca
 from .repository import GIORNI_CESTINO, LIMITE_FISSATE, LimiteFissate, OrdineNonValido, Repository, RepositoryPostgres
 
 SCHEMA = Path(__file__).resolve().parent.parent / "schema.sql"
@@ -109,6 +109,13 @@ async def modifica(conv_id: uuid.UUID, corpo: Modifica, r: Repository = Depends(
         except LimiteFissate:
             raise HTTPException(409, f"Puoi fissare al massimo {LIMITE_FISSATE} conversazioni")
     return await conversazione_o_404(r, conv_id)
+
+
+@app.put("/api/chat/{conv_id}/allergeni", response_model=AllergeniUtente)
+async def imposta_allergeni(conv_id: uuid.UUID, corpo: AllergeniUtente, r: Repository = Depends(repo)):
+    await conversazione_o_404(r, conv_id)
+    await r.imposta_allergeni(conv_id, corpo.allergeni)
+    return corpo
 
 
 @app.delete("/api/chat/{conv_id}", status_code=204)

@@ -441,3 +441,20 @@ def test_cerca_tratta_percentuale_e_underscore_come_testo_e_rifiuta_query_corte(
     assert client.get("/api/chat/cerca", params={"q": "a"}).status_code == 422
     assert client.get("/api/chat/cerca").status_code == 422
     assert client.get("/api/chat/cerca", params={"q": "  a  "}).status_code == 422
+
+
+def test_allergeni_si_possono_impostare_e_si_rileggono(client):
+    conv_id = client.post("/api/chat").json()["id"]
+    r = client.put(f"/api/chat/{conv_id}/allergeni", json={"allergeni": ["Glutine", "latte", "glutine", "altro:kiwi"]})
+    assert r.status_code == 200
+    assert r.json()["allergeni"] == ["glutine", "latte", "altro:kiwi"]
+    assert client.get(f"/api/chat/{conv_id}").json()["allergeni_utente"] == ["glutine", "latte", "altro:kiwi"]
+    client.put(f"/api/chat/{conv_id}/allergeni", json={"allergeni": []})
+    assert client.get(f"/api/chat/{conv_id}").json()["allergeni_utente"] == []
+
+
+def test_allergeni_nomi_non_validi_o_chat_inesistente(client):
+    conv_id = client.post("/api/chat").json()["id"]
+    assert client.put(f"/api/chat/{conv_id}/allergeni", json={"allergeni": ["<b>x</b>"]}).status_code == 422
+    assert client.put(f"/api/chat/{conv_id}/allergeni", json={"allergeni": "glutine"}).status_code == 422
+    assert client.put(f"/api/chat/{uuid.uuid4()}/allergeni", json={"allergeni": ["latte"]}).status_code == 404

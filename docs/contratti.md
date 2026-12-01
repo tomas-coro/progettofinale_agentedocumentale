@@ -72,6 +72,7 @@ Il front-end conosce solo questa API. La documentazione OpenAPI generata (`/docs
 | `GET` | `/api/chat/{id}` | conversazione con messaggi in ordine cronologico |
 | `PATCH` | `/api/chat/{id}` | rinomina e/o fissa: corpo `{"titolo": "..."}` e/o `{"fissata": true}`; la risposta ha `fissata_il` e `posizione_fissata` (null se non fissata). Massimo 10 fissate: l'undicesima risponde `409`. Una nuova fissata va in cima |
 | `PUT` | `/api/chat/fissate/ordine` | riordina le fissate: `{"ids": [...]}` con tutte e sole le fissate attive nell'ordine voluto (altrimenti `409`) |
+| `PUT` | `/api/chat/{id}/allergeni` | sostituisce gli allergeni ricordati: `{"allergeni": ["glutine", "altro:kiwi"]}`; nomi in minuscolo, doppioni tolti, formato `nome_con_underscore` o `altro:testo` (altrimenti `422`); `404` se la chat non esiste. L'agente riceve la lista salvata a ogni turno, quindi la modifica dell'utente vale subito |
 | `POST` | `/api/chat/cestino/ripristina` | ripristina più conversazioni: `{"ids": [...]}`, risposta `{"eseguite": n}`. Una fissata torna fissata solo se ci sono meno di 10 fissate |
 | `POST` | `/api/chat/cestino/elimina` | elimina per sempre più conversazioni dal cestino: `{"ids": [...]}`, risposta `{"eseguite": n}` |
 | `DELETE` | `/api/chat/{id}` | sposta la conversazione nel cestino (non si apre più, i messaggi restano) |
