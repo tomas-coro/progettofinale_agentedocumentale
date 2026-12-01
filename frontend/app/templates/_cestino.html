@@ -1,0 +1,39 @@
+{% from "_icone.html" import icona %}
+{% if voci %}
+<div class="cest-barra">
+  <button type="button" class="cest-bt" data-azione="cest-seleziona" aria-pressed="false"><span class="s-off">Seleziona</span><span class="s-on">Fine</span></button>
+  <button type="button" class="cest-bt" data-azione="cest-ripristina-tutte">{{ icona('ripristina') }}Ripristina tutte</button>
+  <button type="button" class="cest-bt rosso" data-azione="cest-svuota">{{ icona('cestino') }}Svuota</button>
+</div>
+<div class="cest-conf-massa" role="status" hidden>
+  <span class="cest-conf-testo"></span>
+  <button type="button" class="cest-bt" data-azione="cest-no">No</button>
+  <button type="button" class="cest-bt rosso pieno" data-azione="cest-si">Sì, elimina</button>
+</div>
+<ul class="cest-lista" aria-label="Conversazioni nel cestino">
+{% for c in voci %}
+  <li class="cest-voce" data-id="{{ c.id }}">
+    <label class="cest-sel"><input type="checkbox" class="cest-check" aria-label="Seleziona {{ c.titolo or 'conversazione' }}"></label>
+    <span class="t">{{ c.titolo or "Nuova conversazione" }}</span>
+    <span class="cest-meta" title="Eliminata {{ c.eliminata_il | quando }}">{{ c.scade_il | scadenza }}</span>
+    <div class="cest-azioni">
+      <button type="button" class="cest-ic" hx-post="/c/{{ c.id }}/ripristina" hx-target="#convs" hx-swap="outerHTML" title="Ripristina" aria-label="Ripristina {{ c.titolo or 'conversazione' }}">{{ icona('ripristina') }}</button>
+      <button type="button" class="cest-ic rosso" data-azione="chiedi-definitiva" title="Elimina per sempre" aria-label="Elimina per sempre {{ c.titolo or 'conversazione' }}">{{ icona('cestino') }}</button>
+    </div>
+    <div class="cest-conferma" hidden>
+      <span>Per sempre?</span>
+      <button type="button" class="cest-bt" data-azione="annulla-definitiva">No</button>
+      <button type="button" class="cest-bt rosso pieno" hx-delete="/c/{{ c.id }}/definitiva" hx-swap="none">Sì</button>
+    </div>
+  </li>
+{% endfor %}
+</ul>
+<div class="cest-sel-barra" hidden>
+  <span class="cest-sel-n">0 selezionate</span>
+  <button type="button" class="cest-bt" data-azione="cest-tutte">Tutte</button>
+  <button type="button" class="cest-bt" data-azione="cest-ripristina-sel" disabled>{{ icona('ripristina') }}Ripristina</button>
+  <button type="button" class="cest-bt rosso" data-azione="cest-elimina-sel" disabled>{{ icona('cestino') }}Elimina</button>
+</div>
+{% else %}
+<p class="cest-vuoto">Il cestino è vuoto.</p>
+{% endif %}

@@ -1,6 +1,7 @@
+import json
 import httpx
 
-from tests.conftest import ALTRO_ID, ID, SCHEDA, messaggio
+from tests.conftest import ALTRA_RIGA, ALTRO_ID, CONV_RIGA, ID, SCHEDA, messaggio
 
 
 def conversazione(messaggi, allergeni_utente=None):
@@ -103,17 +104,228 @@ def test_backend_spento_mostra_errore_leggibile(client, monkeypatch):
     assert r.status_code == 503 and "Servizio non raggiungibile" in r.text
 
 
-def test_elimina_conversazione_corrente_torna_alla_home(client, be):
+def eventi(r):
+    return json.loads(r.headers["HX-Trigger"])
+
+
+VOCE_CESTINO = {"id": ALTRO_ID, "titolo": "Yogurt", "aggiornata_il": "2026-11-20T10:42:00+00:00",
+                "eliminata_il": "2026-11-30T10:42:00+00:00", "scade_il": "2026-12-30T10:42:00+00:00"}
+
+
+def test_elimina_conversazione_corrente_chiede_di_tornare_alla_home(client, be):
     be.imposta("DELETE", f"/api/chat/{ID}", None, stato=204)
+    be.imposta("GET", "/api/chat/cestino", [VOCE_CESTINO])
     r = client.delete(f"/c/{ID}", headers={"HX-Current-URL": f"http://x/c/{ID}"})
-    assert r.status_code == 204 and r.headers["HX-Redirect"] == "/"
+    assert r.status_code == 200 and "HX-Redirect" not in r.headers
+    assert eventi(r)["cestino"] == {"n": 1, "home": True}
+    assert eventi(r)["toast"]["annulla"] == ID
 
 
-def test_elimina_altra_conversazione_ridisegna_elenco(client, be):
+def test_elimina_altra_conversazione_ridisegna_elenco_e_avvisa(client, be):
     be.imposta("DELETE", f"/api/chat/{ALTRO_ID}", None, stato=204)
     r = client.delete(f"/c/{ALTRO_ID}", headers={"HX-Current-URL": f"http://x/c/{ID}"})
     assert r.status_code == 200 and 'id="convs"' in r.text
-    assert f'<li class="cv" aria-current="true">' in r.text
+    assert f'data-id="{ID}" data-fissata="no" aria-current="true"' in r.text
+    assert eventi(r)["cestino"]["home"] is False
+    assert "cestino" in eventi(r)["toast"]["testo"] and eventi(r)["toast"]["annulla"] == ALTRO_ID
+
+
+def test_ripristina_ridisegna_elenco_e_avvisa(client, be):
+    be.imposta("POST", f"/api/chat/{ALTRO_ID}/ripristina", ALTRA_RIGA)
+    r = client.post(f"/c/{ALTRO_ID}/ripristina", headers={"HX-Current-URL": f"http://x/c/{ID}"})
+    assert r.status_code == 200 and "Yogurt" in r.text
+    assert eventi(r)["toast"] == {"testo": "Conversazione ripristinata"}
+    assert eventi(r)["cestino"] == {"n": 0}
+
+
+def test_elimina_definitiva_avvisa_e_aggiorna_il_conteggio(client, be):
+    be.imposta("DELETE", f"/api/chat/{ALTRO_ID}/definitiva", None, stato=204)
+    r = client.delete(f"/c/{ALTRO_ID}/definitiva")
+    assert r.status_code == 204
+    assert eventi(r)["toast"] == {"testo": "Eliminata per sempre"} and eventi(r)["cestino"] == {"n": 0}
+
+
+def test_ripristina_di_una_conversazione_scaduta_non_finge_successo(client, be):
+    r = client.post(f"/c/{ALTRO_ID}/ripristina")
+    assert r.status_code == 404 and "HX-Trigger" not in r.headers
+
+
+def test_cestino_elenca_le_voci_con_giorni_rimasti(client, be):
+    be.imposta("GET", "/api/chat/cestino", [VOCE_CESTINO])
+    r = client.get("/cestino")
+    assert r.status_code == 200 and "Yogurt" in r.text
+    assert f'hx-post="/c/{ALTRO_ID}/ripristina"' in r.text and f'hx-delete="/c/{ALTRO_ID}/definitiva"' in r.text
+    assert "restano" in r.text or "scade" in r.text
+
+
+def test_cestino_vuoto(client, be):
+    assert "Il cestino è vuoto." in client.get("/cestino").text
+
+
+def test_la_pagina_mostra_quante_conversazioni_ci_sono_nel_cestino(client, be):
+    be.imposta("GET", "/api/chat/cestino", [VOCE_CESTINO, {**VOCE_CESTINO, "id": ID}])
+    r = client.get("/")
+    assert 'id="n-cestino">2<' in r.text
+
+
+def test_scadenza_in_giorni():
+    from datetime import datetime, timezone
+    from app.formati import scadenza
+    ora = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+    assert scadenza("2026-12-31T12:00:00+00:00", ora) == "restano 30 giorni"
+    assert scadenza("2026-12-02T10:00:00+00:00", ora) == "scade domani"
+    assert scadenza("2026-12-01T13:00:00+00:00", ora) == "scade domani"
+    assert scadenza("2026-12-01T11:00:00+00:00", ora) == "scade oggi"
+
+
+RIGA_FISSATA = {**ALTRA_RIGA, "fissata_il": "2026-11-30T09:00:00+00:00", "posizione_fissata": 0}
+
+
+def test_elenco_separa_le_fissate_in_cima_con_la_puntina(client, be):
+    be.imposta("GET", "/api/chat", [CONV_RIGA, RIGA_FISSATA])
+    r = client.get("/sidebar")
+    assert r.text.index("Fissate") < r.text.index("Yogurt") < r.text.index(">Conversazioni<") < r.text.index("Biscotti senza noci")
+    assert f'data-id="{ALTRO_ID}" data-fissata="si"' in r.text and 'aria-label="Fissata"' in r.text
+
+
+def test_elenco_senza_fissate_non_mostra_la_sezione(client, be):
+    r = client.get("/sidebar")
+    assert "Fissate" not in r.text and ">Conversazioni<" in r.text
+
+
+def test_ogni_voce_ha_il_menu_azioni_e_niente_scorrimento(client, be):
+    r = client.get("/sidebar")
+    assert r.text.count('data-azione="menu-conv"') == 2
+    assert 'class="del"' not in r.text and "mostra-elimina" not in r.text
+
+
+def test_fissa_chiede_al_backend_e_avvisa(client, be):
+    be.imposta("PATCH", f"/api/chat/{ALTRO_ID}", RIGA_FISSATA)
+    r = client.post(f"/c/{ALTRO_ID}/fissa?fissata=true", headers={"HX-Current-URL": f"http://x/c/{ID}"})
+    assert r.status_code == 200 and 'id="convs"' in r.text
+    assert "fissata" in eventi(r)["toast"]["testo"]
+    assert ("PATCH", f"/api/chat/{ALTRO_ID}") in be.chiamate
+    r = client.post(f"/c/{ALTRO_ID}/fissa?fissata=false")
+    assert eventi(r)["toast"]["testo"] == "Rimossa dai fissati"
+
+
+def test_rinomina_manda_il_titolo_ripulito(client, be, monkeypatch):
+    inviati = []
+    originale = be.__call__
+
+    def spia(request):
+        if request.method == "PATCH":
+            inviati.append(request.content)
+        return originale(request)
+
+    be.imposta("PATCH", f"/api/chat/{ALTRO_ID}", {**ALTRA_RIGA, "titolo": "Nuovo"})
+    monkeypatch.setattr(type(be), "__call__", lambda self, request: spia(request))
+    r = client.post(f"/c/{ALTRO_ID}/rinomina", data={"titolo": "  Nuovo  "})
+    assert r.status_code == 200 and 'id="convs"' in r.text
+    assert inviati == [b'{"titolo":"Nuovo"}']
+
+
+def test_rinomina_con_titolo_vuoto_e_rifiutata_senza_toccare_il_backend(client, be):
+    r = client.post(f"/c/{ALTRO_ID}/rinomina", data={"titolo": "   "})
+    assert r.status_code == 422
+    assert ("PATCH", f"/api/chat/{ALTRO_ID}") not in be.chiamate
+
+
+def righe_fissate(n):
+    return [{"id": f"{i:08d}-0000-0000-0000-000000000000", "titolo": f"Fissata {i}", "aggiornata_il": "2026-11-20T10:42:00+00:00",
+             "fissata_il": "2026-11-30T09:00:00+00:00", "posizione_fissata": i} for i in range(1, n + 1)]
+
+
+def test_le_fissate_seguono_la_posizione_e_mostrano_il_contatore(client, be):
+    righe = righe_fissate(3)
+    be.imposta("GET", "/api/chat", [righe[2], righe[0], righe[1], CONV_RIGA])
+    r = client.get("/sidebar")
+    assert r.text.index("Fissata 1") < r.text.index("Fissata 2") < r.text.index("Fissata 3")
+    assert '<span class="cont">3/10</span>' in r.text
+    assert 'data-pos="0" data-tot="3"' in r.text and 'data-pos="2" data-tot="3"' in r.text
+    assert r.text.count('class="grip"') == 3
+
+
+def test_limite_fissate_mostra_avviso_rosso_e_lascia_l_elenco_com_e(client, be):
+    be.imposta("PATCH", f"/api/chat/{ID}", {"detail": "Puoi fissare al massimo 10 conversazioni"}, stato=409)
+    r = client.post(f"/c/{ID}/fissa?fissata=true")
+    assert r.status_code == 200 and 'id="convs"' in r.text
+    assert eventi(r)["toast"] == {"testo": "Puoi fissare al massimo 10 conversazioni", "errore": True}
+
+
+def test_sposta_su_scambia_la_posizione_e_salva_l_ordine(client, be, monkeypatch):
+    righe = righe_fissate(3)
+    be.imposta("GET", "/api/chat", righe)
+    be.imposta("PUT", "/api/chat/fissate/ordine", None, stato=204)
+    inviati = []
+    originale = type(be).__call__
+
+    def spia(self, request):
+        if request.method == "PUT":
+            inviati.append(json.loads(request.content))
+        return originale(self, request)
+
+    monkeypatch.setattr(type(be), "__call__", spia)
+    r = client.post(f"/c/{righe[2]['id']}/sposta?verso=su")
+    assert r.status_code == 200
+    assert inviati == [{"ids": [righe[0]["id"], righe[2]["id"], righe[1]["id"]]}]
+
+
+def test_sposta_oltre_il_bordo_non_chiama_il_backend(client, be):
+    righe = righe_fissate(2)
+    be.imposta("GET", "/api/chat", righe)
+    r = client.post(f"/c/{righe[0]['id']}/sposta?verso=su")
+    assert r.status_code == 200 and ("PUT", "/api/chat/fissate/ordine") not in be.chiamate
+
+
+def test_riordina_con_trascinamento_manda_gli_id_in_ordine(client, be, monkeypatch):
+    righe = righe_fissate(2)
+    be.imposta("GET", "/api/chat", righe)
+    be.imposta("PUT", "/api/chat/fissate/ordine", None, stato=204)
+    r = client.put("/c/fissate/ordine", data={"ids": f"{righe[1]['id']},{righe[0]['id']}"})
+    assert r.status_code == 200 and ("PUT", "/api/chat/fissate/ordine") in be.chiamate
+
+
+def test_riordina_rifiuta_id_non_validi(client, be):
+    assert client.put("/c/fissate/ordine", data={"ids": "non-un-uuid"}).status_code == 422
+
+
+def test_ripristino_singolo_avvisa_se_perde_la_fissata(client, be):
+    fissata = {**VOCE_CESTINO, "fissata_il": "2026-11-30T09:00:00+00:00", "posizione_fissata": 0}
+    be.imposta("GET", "/api/chat/cestino", [fissata])
+    be.imposta("POST", f"/api/chat/{ALTRO_ID}/ripristina", {**ALTRA_RIGA, "fissata_il": None})
+    r = client.post(f"/c/{ALTRO_ID}/ripristina")
+    assert "già 10" in eventi(r)["toast"]["testo"]
+
+
+def test_ripristina_tutte_in_un_colpo(client, be):
+    be.imposta("POST", "/api/chat/cestino/ripristina", {"eseguite": 2})
+    r = client.post("/cestino/ripristina", data={"ids": f"{ID},{ALTRO_ID}"})
+    assert r.status_code == 200 and 'id="convs"' in r.text
+    assert eventi(r)["toast"]["testo"] == "2 conversazioni ripristinate"
+
+
+def test_elimina_molte_per_sempre(client, be):
+    be.imposta("POST", "/api/chat/cestino/elimina", {"eseguite": 1})
+    r = client.post("/cestino/elimina", data={"ids": ID})
+    assert r.status_code == 204 and eventi(r)["toast"]["testo"] == "1 conversazione eliminata per sempre"
+
+
+def test_azioni_di_gruppo_senza_id_sono_rifiutate(client, be):
+    assert client.post("/cestino/elimina", data={"ids": ""}).status_code == 422
+    assert client.post("/cestino/ripristina", data={"ids": " , "}).status_code == 422
+
+
+def test_cestino_ha_barra_selezione_e_svuota(client, be):
+    be.imposta("GET", "/api/chat/cestino", [VOCE_CESTINO])
+    t = client.get("/cestino").text
+    for azione in ("cest-seleziona", "cest-ripristina-tutte", "cest-svuota", "cest-ripristina-sel", "cest-elimina-sel", "cest-tutte"):
+        assert f'data-azione="{azione}"' in t
+    assert 'class="cest-check"' in t
+
+
+def test_cestino_vuoto_non_mostra_la_barra(client, be):
+    assert "cest-barra" not in client.get("/cestino").text
 
 
 def test_nuova_conversazione_restituisce_id(client, be):

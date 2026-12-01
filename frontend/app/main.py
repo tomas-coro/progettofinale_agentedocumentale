@@ -1,3 +1,4 @@
+import json
 import uuid
 from pathlib import Path
 from typing import Annotated
@@ -17,6 +18,8 @@ app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates = Jinja2Templates(directory=BASE / "templates")
 templates.env.filters["md"] = formati.markdown
 templates.env.filters["quando"] = formati.quando
+templates.env.globals["LIMITE_FISSATE"] = 10
+templates.env.filters["scadenza"] = formati.scadenza
 templates.env.filters["numero"] = formati.numero
 templates.env.filters["righe_100g"] = formati.righe_100g
 templates.env.filters["esito_allergene"] = formati.esito_allergene
@@ -35,6 +38,11 @@ def pagina(request: Request, nome: str, **contesto) -> HTMLResponse:
     return templates.TemplateResponse(request, nome, contesto)
 
 
+def con_eventi(risposta: Response, **eventi) -> Response:
+    risposta.headers["HX-Trigger"] = json.dumps(eventi)
+    return risposta
+
+
 @app.exception_handler(backend.BackendNonDisponibile)
 async def backend_giu(request: Request, errore: backend.BackendNonDisponibile):
     if request.headers.get("HX-Request"):
@@ -51,14 +59,14 @@ async def non_trovata(request: Request, errore: backend.NonTrovata):
 
 @app.get("/", response_class=HTMLResponse)
 async def inizio(request: Request):
-    return pagina(request, "chat.html", conversazioni=await backend.elenco(), corrente=None, messaggi=[], esempi=ESEMPI, allergeni_utente=[])
+    return pagina(request, "chat.html", conversazioni=await backend.elenco(), n_cestino=len(await backend.cestino()), corrente=None, messaggi=[], esempi=ESEMPI, allergeni_utente=[])
 
 
 @app.get("/c/{conv_id}", response_class=HTMLResponse)
 async def conversazione(request: Request, conv_id: uuid.UUID):
     conv = await backend.leggi(conv_id)
-    return pagina(request, "chat.html", conversazioni=await backend.elenco(), corrente=conv, messaggi=conv["messaggi"], esempi=ESEMPI,
-                  allergeni_utente=conv.get("allergeni_utente") or [])
+    return pagina(request, "chat.html", conversazioni=await backend.elenco(), n_cestino=len(await backend.cestino()), corrente=conv,
+                  messaggi=conv["messaggi"], esempi=ESEMPI, allergeni_utente=conv.get("allergeni_utente") or [])
 
 
 @app.get("/c/{conv_id}/ultimo", response_class=HTMLResponse)
@@ -112,9 +120,125 @@ async def nuova_conversazione():
 async def elimina(request: Request, conv_id: uuid.UUID):
     await backend.elimina(conv_id)
     corrente = request.headers.get("HX-Current-URL", "")
-    if corrente.rstrip("/").endswith(f"/c/{conv_id}"):
-        return Response(status_code=204, headers={"HX-Redirect": "/"})
-    return pagina(request, "_elenco.html", conversazioni=await backend.elenco(), corrente_id=id_dall_url(corrente))
+    era_aperta = corrente.rstrip("/").endswith(f"/c/{conv_id}")
+    risposta = pagina(request, "_elenco.html", conversazioni=await backend.elenco(), corrente_id=None if era_aperta else id_dall_url(corrente))
+    return con_eventi(
+        risposta,
+        toast={"testo": "Eliminata: resta nel cestino per 30 giorni", "annulla": str(conv_id)},
+        cestino={"n": len(await backend.cestino()), "home": era_aperta},
+    )
+
+
+def elenco_id(testo: str) -> list[str]:
+    try:
+        ids = [str(uuid.UUID(p)) for p in testo.split(",") if p.strip()]
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Identificatori non validi.")
+    if not ids:
+        raise HTTPException(status_code=422, detail="Nessuna conversazione indicata.")
+    return ids
+
+
+async def elenco_html(request: Request):
+    return pagina(request, "_elenco.html", conversazioni=await backend.elenco(), corrente_id=id_dall_url(request.headers.get("HX-Current-URL", "")))
+
+
+def fissate_in_ordine(conversazioni: list[dict]) -> list[str]:
+    fissate = [c for c in conversazioni if c.get("fissata_il")]
+    return [c["id"] for c in sorted(fissate, key=lambda c: c.get("posizione_fissata") or 0)]
+
+
+@app.post("/c/{conv_id}/fissa", response_class=HTMLResponse)
+async def fissa(request: Request, conv_id: uuid.UUID, fissata: bool):
+    try:
+        await backend.fissa(conv_id, fissata)
+    except backend.Conflitto as errore:
+        return con_eventi(await elenco_html(request), toast={"testo": str(errore), "errore": True})
+    return con_eventi(await elenco_html(request), toast={"testo": "Conversazione fissata in alto" if fissata else "Rimossa dai fissati"})
+
+
+@app.post("/c/{conv_id}/sposta", response_class=HTMLResponse)
+async def sposta(request: Request, conv_id: uuid.UUID, verso: str):
+    if verso not in ("su", "giu"):
+        raise HTTPException(status_code=422, detail="Direzione non valida.")
+    ordine = fissate_in_ordine(await backend.elenco())
+    sid = str(conv_id)
+    if sid in ordine:
+        pos = ordine.index(sid)
+        nuova = pos - 1 if verso == "su" else pos + 1
+        if 0 <= nuova < len(ordine):
+            ordine[pos], ordine[nuova] = ordine[nuova], ordine[pos]
+            try:
+                await backend.riordina_fissate(ordine)
+            except backend.Conflitto:
+                return con_eventi(await elenco_html(request), toast={"testo": "L'ordine è cambiato, riprova.", "errore": True})
+    return await elenco_html(request)
+
+
+@app.put("/c/fissate/ordine", response_class=HTMLResponse)
+async def riordina(request: Request, ids: Annotated[str, Form()]):
+    try:
+        await backend.riordina_fissate(elenco_id(ids))
+    except backend.Conflitto:
+        return con_eventi(await elenco_html(request), toast={"testo": "L'ordine non è stato salvato: l'elenco è cambiato.", "errore": True})
+    return await elenco_html(request)
+
+
+@app.post("/c/{conv_id}/rinomina", response_class=HTMLResponse)
+async def rinomina(request: Request, conv_id: uuid.UUID, titolo: Annotated[str, Form()]):
+    titolo = titolo.strip()
+    if not titolo:
+        raise HTTPException(status_code=422, detail="Il titolo non può essere vuoto.")
+    await backend.rinomina(conv_id, titolo[:120])
+    return await elenco_html(request)
+
+
+NOTA_LIMITE = "non è tornata tra le fissate: ce ne sono già 10"
+
+
+@app.post("/c/{conv_id}/ripristina", response_class=HTMLResponse)
+async def ripristina(request: Request, conv_id: uuid.UUID):
+    era_fissata = any(c["id"] == str(conv_id) and c.get("fissata_il") for c in await backend.cestino())
+    riga = await backend.ripristina(conv_id)
+    testo = "Conversazione ripristinata"
+    if era_fissata and not riga.get("fissata_il"):
+        testo += f", ma {NOTA_LIMITE}"
+    return con_eventi(await elenco_html(request), toast={"testo": testo}, cestino={"n": len(await backend.cestino())})
+
+
+@app.post("/cestino/ripristina", response_class=HTMLResponse)
+async def ripristina_molte(request: Request, ids: Annotated[str, Form()]):
+    lista = elenco_id(ids)
+    fissate_prima = {c["id"] for c in await backend.cestino() if c.get("fissata_il") and c["id"] in lista}
+    n = await backend.ripristina_molte(lista)
+    dopo = {c["id"]: c for c in await backend.elenco()}
+    perse = [i for i in fissate_prima if i in dopo and not dopo[i].get("fissata_il")]
+    testo = "1 conversazione ripristinata" if n == 1 else f"{n} conversazioni ripristinate"
+    if perse:
+        testo += f". {len(perse)} non {'è tornata' if len(perse) == 1 else 'sono tornate'} tra le fissate: il limite è 10"
+    return con_eventi(await elenco_html(request), toast={"testo": testo}, cestino={"n": len(await backend.cestino())})
+
+
+@app.post("/cestino/elimina")
+async def elimina_molte(ids: Annotated[str, Form()]):
+    n = await backend.elimina_molte(elenco_id(ids))
+    testo = "1 conversazione eliminata per sempre" if n == 1 else f"{n} conversazioni eliminate per sempre"
+    return con_eventi(Response(status_code=204), toast={"testo": testo}, cestino={"n": len(await backend.cestino())})
+
+
+@app.delete("/c/{conv_id}/definitiva")
+async def elimina_definitiva(conv_id: uuid.UUID):
+    await backend.elimina_definitiva(conv_id)
+    return con_eventi(
+        Response(status_code=204),
+        toast={"testo": "Eliminata per sempre"},
+        cestino={"n": len(await backend.cestino())},
+    )
+
+
+@app.get("/cestino", response_class=HTMLResponse)
+async def cestino(request: Request):
+    return pagina(request, "_cestino.html", voci=await backend.cestino())
 
 
 def id_dall_url(url: str) -> str | None:

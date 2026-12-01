@@ -1,3 +1,4 @@
+import math
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -117,6 +118,17 @@ def quando(valore: str | datetime, adesso: datetime | None = None) -> str:
     if giorni == 1:
         return f"ieri, {data:%H:%M}"
     return f"{data.day} {MESI[data.month - 1]}"
+
+
+def scadenza(valore: str | datetime, adesso: datetime | None = None) -> str:
+    data = datetime.fromisoformat(valore) if isinstance(valore, str) else valore
+    ora = adesso or datetime.now(data.tzinfo)
+    giorni = math.ceil((data - ora).total_seconds() / 86400)
+    if giorni <= 0:
+        return "scade oggi"
+    if giorni == 1:
+        return "scade domani"
+    return f"restano {giorni} giorni"
 
 
 def numero(valore) -> str:

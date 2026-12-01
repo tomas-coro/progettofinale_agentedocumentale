@@ -18,6 +18,10 @@ class NonTrovata(Exception):
     pass
 
 
+class Conflitto(Exception):
+    pass
+
+
 def _client(timeout=TIMEOUT) -> httpx.AsyncClient:
     return httpx.AsyncClient(base_url=config.BACKEND_URL, timeout=timeout)
 
@@ -30,6 +34,12 @@ async def _richiesta(metodo: str, percorso: str, **kwargs) -> httpx.Response:
         raise BackendNonDisponibile(str(errore)) from errore
     if risposta.status_code == 404:
         raise NonTrovata(percorso)
+    if risposta.status_code == 409:
+        try:
+            dettaglio = risposta.json().get("detail")
+        except ValueError:
+            dettaglio = None
+        raise Conflitto(dettaglio or "Operazione non consentita")
     if risposta.status_code >= 500:
         raise BackendNonDisponibile(f"Il back-end ha risposto {risposta.status_code}")
     risposta.raise_for_status()
@@ -50,6 +60,38 @@ async def crea() -> dict:
 
 async def elimina(conv_id: uuid.UUID) -> None:
     await _richiesta("DELETE", f"/api/chat/{conv_id}")
+
+
+async def rinomina(conv_id: uuid.UUID, titolo: str) -> dict:
+    return (await _richiesta("PATCH", f"/api/chat/{conv_id}", json={"titolo": titolo})).json()
+
+
+async def fissa(conv_id: uuid.UUID, fissata: bool) -> dict:
+    return (await _richiesta("PATCH", f"/api/chat/{conv_id}", json={"fissata": fissata})).json()
+
+
+async def riordina_fissate(ids: list[str]) -> None:
+    await _richiesta("PUT", "/api/chat/fissate/ordine", json={"ids": ids})
+
+
+async def ripristina_molte(ids: list[str]) -> int:
+    return (await _richiesta("POST", "/api/chat/cestino/ripristina", json={"ids": ids})).json()["eseguite"]
+
+
+async def elimina_molte(ids: list[str]) -> int:
+    return (await _richiesta("POST", "/api/chat/cestino/elimina", json={"ids": ids})).json()["eseguite"]
+
+
+async def cestino() -> list[dict]:
+    return (await _richiesta("GET", "/api/chat/cestino")).json()
+
+
+async def ripristina(conv_id: uuid.UUID) -> dict:
+    return (await _richiesta("POST", f"/api/chat/{conv_id}/ripristina")).json()
+
+
+async def elimina_definitiva(conv_id: uuid.UUID) -> None:
+    await _richiesta("DELETE", f"/api/chat/{conv_id}/definitiva")
 
 
 async def stato() -> dict:

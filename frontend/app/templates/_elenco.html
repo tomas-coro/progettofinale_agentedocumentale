@@ -1,17 +1,29 @@
 {% from "_icone.html" import icona %}
-<ul class="convs" id="convs" aria-label="Conversazioni">
-{% for c in conversazioni %}
-  <li class="cv" {% if corrente_id == c.id %}aria-current="true"{% endif %}>
-    <button class="del" type="button" hx-delete="/c/{{ c.id }}" hx-target="#convs" hx-swap="outerHTML" aria-label="Elimina {{ c.titolo or 'conversazione' }}">{{ icona('cestino') }}Elimina</button>
+{% macro voce(c, corrente_id, pos=none, tot=none) %}
+  <li class="cv" data-id="{{ c.id }}" data-fissata="{{ 'si' if c.fissata_il else 'no' }}"{% if pos is not none %} data-pos="{{ pos }}" data-tot="{{ tot }}"{% endif %}{% if corrente_id == c.id %} aria-current="true"{% endif %}>
     <div class="row">
+      {% if c.fissata_il %}<span class="grip" aria-hidden="true" title="Trascina per riordinare">{{ icona('grip') }}</span>{% endif %}
       <a class="tx" href="/c/{{ c.id }}">
         <span class="t">{{ c.titolo or "Nuova conversazione" }}</span>
         <span class="d">{{ c.aggiornata_il | quando }}</span>
       </a>
-      <button class="ic x" type="button" data-azione="mostra-elimina" aria-label="Mostra elimina">{{ icona('cestino') }}</button>
+      {% if c.fissata_il %}<span class="pin" role="img" aria-label="Fissata">{{ icona('puntina') }}</span>{% endif %}
+      <button class="ic mn" type="button" data-azione="menu-conv" aria-haspopup="menu" aria-expanded="false" aria-label="Azioni per {{ c.titolo or 'conversazione' }}">{{ icona('altro') }}</button>
     </div>
   </li>
+{% endmacro %}
+{% set fissate = conversazioni | selectattr("fissata_il") | sort(attribute="posizione_fissata") | list %}
+{% set altre = conversazioni | rejectattr("fissata_il") | list %}
+<ul class="convs vista-elenco" id="convs" aria-label="Conversazioni">
+{% if fissate %}
+  <li class="grp" role="presentation">Fissate <span class="cont">{{ fissate | length }}/{{ LIMITE_FISSATE }}</span></li>
+  {% for c in fissate %}{{ voce(c, corrente_id, loop.index0, fissate | length) }}{% endfor %}
+{% endif %}
+{% if altre or not fissate %}
+  <li class="grp" role="presentation">Conversazioni</li>
+{% endif %}
+{% for c in altre %}{{ voce(c, corrente_id) }}
 {% else %}
-  <li class="vuoto-elenco">Nessuna conversazione. Scrivi la prima domanda.</li>
+  {% if not fissate %}<li class="vuoto-elenco">Nessuna conversazione. Scrivi la prima domanda.</li>{% endif %}
 {% endfor %}
 </ul>

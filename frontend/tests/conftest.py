@@ -58,6 +58,7 @@ def be(monkeypatch):
 
     monkeypatch.setattr("app.backend.httpx.AsyncClient", costruisci)
     finto.imposta("GET", "/api/chat", [CONV_RIGA, ALTRA_RIGA])
+    finto.imposta("GET", "/api/chat/cestino", [])
     return finto
 
 

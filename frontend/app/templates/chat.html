@@ -9,14 +9,30 @@
       <a class="brand" href="/" aria-label="Gnam, nuova conversazione"><i><img src="/static/logo-gnam.png" alt="" width="40" height="32"></i>Gnam</a>
       <a class="newbtn" href="/">{{ icona('plus') }}Nuova conversazione</a>
     </div>
-    <div class="lbl">Conversazioni</div>
     {% with corrente_id = corrente.id if corrente else None %}{% include "_elenco.html" %}{% endwith %}
+    <button class="cest-apri vista-elenco" type="button" id="apri-cestino" aria-label="Apri il cestino, {{ n_cestino }} conversazioni">{{ icona('cestino') }}Cestino<span class="n" id="n-cestino">{{ n_cestino }}</span></button>
+    <section class="cestino" id="cestino" aria-label="Cestino">
+      <div class="cest-testa">
+        <button class="ic" type="button" id="chiudi-cestino" aria-label="Torna alle conversazioni">{{ icona('indietro') }}</button>
+        <b>Cestino</b>
+      </div>
+      <p class="cest-nota">Le conversazioni eliminate restano qui per 30 giorni, poi spariscono per sempre.</p>
+      <div class="cest-corpo" id="cestino-lista"></div>
+    </section>
     <div class="side-foot">
       <div class="stato" hx-get="/stato" hx-trigger="load, every 30s" hx-swap="innerHTML" role="status" aria-live="polite"></div>
       <button class="ic" type="button" id="tema" aria-label="Cambia tema">{{ icona('luna') }}</button>
     </div>
   </aside>
   <div class="scrim" id="scrim"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="menu-cv" id="menu-cv" role="menu" aria-label="Azioni conversazione" hidden>
+    <button type="button" role="menuitem" data-voce="fissa"><span data-ico="fissa">{{ icona('puntina') }}</span><span data-ico="togli" hidden>{{ icona('puntina_off') }}</span><span class="et">Fissa</span><kbd>P</kbd></button>
+    <button type="button" role="menuitem" data-voce="su" hidden>{{ icona('su') }}<span class="et">Sposta su</span></button>
+    <button type="button" role="menuitem" data-voce="giu" hidden>{{ icona('giu') }}<span class="et">Sposta giù</span></button>
+    <button type="button" role="menuitem" data-voce="rinomina">{{ icona('matita') }}<span class="et">Rinomina</span><kbd>R</kbd></button>
+    <button type="button" role="menuitem" data-voce="elimina" class="pericolo">{{ icona('cestino') }}<span class="et">Elimina</span><kbd>Canc</kbd></button>
+  </div>
 
   <main class="main">
     <header class="mh">

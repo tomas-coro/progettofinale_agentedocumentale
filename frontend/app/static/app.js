@@ -41,6 +41,7 @@
   /* menu a cassetto (mobile) */
   const menu = document.getElementById("menu");
   function apriMenu(aperto) {
+    if (!aperto) chiudiMenuConv(false);
     app.dataset.drawer = aperto ? "open" : "closed";
     if (mobile.matches) menu.inert = !aperto;
   }
@@ -66,53 +67,333 @@
     tocco = null;
   }, { passive: true });
 
-  /* elenco conversazioni: scorri a sinistra per eliminare */
-  const SOGLIA = 48, LARGHEZZA = 96;
-  function chiudiRighe(tranne) {
-    document.querySelectorAll(".cv.sw").forEach((cv) => {
-      if (cv !== tranne) { cv.classList.remove("sw"); cv.querySelector(".row").style.transform = ""; }
-    });
+  /* avvisi e cestino */
+  const zonaToast = document.getElementById("toast");
+  const contatore = document.getElementById("n-cestino");
+  const apriCestino = document.getElementById("apri-cestino");
+  const DURATA_TOAST = 8000;
+  let timerToast = null, finePrevista = 0, restante = 0;
+
+  function nascondiToast() { clearTimeout(timerToast); zonaToast.classList.remove("on"); }
+  function avviaTimerToast(ms) {
+    clearTimeout(timerToast);
+    finePrevista = Date.now() + ms;
+    timerToast = setTimeout(nascondiToast, ms);
   }
-  function apriRiga(cv, aperta) {
-    cv.classList.toggle("sw", aperta);
-    cv.querySelector(".row").style.transform = aperta ? `translateX(-${LARGHEZZA}px)` : "";
+  function pausaToast() {
+    if (!zonaToast.classList.contains("on")) return;
+    restante = Math.max(1500, finePrevista - Date.now());
+    clearTimeout(timerToast);
+  }
+  function riprendiToast() { if (zonaToast.classList.contains("on")) avviaTimerToast(restante); }
+  zonaToast.addEventListener("mouseenter", pausaToast);
+  zonaToast.addEventListener("focusin", pausaToast);
+  zonaToast.addEventListener("mouseleave", riprendiToast);
+  zonaToast.addEventListener("focusout", riprendiToast);
+
+  function mostraToast({ testo, annulla, errore }) {
+    zonaToast.replaceChildren();
+    zonaToast.classList.toggle("err", Boolean(errore));
+    const t = document.createElement("span");
+    t.textContent = testo;
+    zonaToast.append(t);
+    if (annulla) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Annulla";
+      b.addEventListener("click", () => {
+        nascondiToast();
+        htmx.ajax("POST", `/c/${annulla}/ripristina`, { target: "#convs", swap: "outerHTML" });
+      });
+      zonaToast.append(b);
+    }
+    const chiudi = document.createElement("button");
+    chiudi.type = "button";
+    chiudi.className = "chiudi";
+    chiudi.setAttribute("aria-label", "Chiudi avviso");
+    chiudi.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    chiudi.addEventListener("click", nascondiToast);
+    zonaToast.append(chiudi);
+    const barra = document.createElement("i");
+    barra.className = "barra";
+    barra.setAttribute("aria-hidden", "true");
+    barra.style.setProperty("--durata", DURATA_TOAST + "ms");
+    zonaToast.append(barra);
+    zonaToast.classList.add("on");
+    avviaTimerToast(DURATA_TOAST);
+  }
+
+  let trascinaToast = null;
+  zonaToast.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button") || !zonaToast.classList.contains("on")) return;
+    trascinaToast = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+    zonaToast.setPointerCapture(e.pointerId);
+    zonaToast.classList.add("drag");
+    pausaToast();
+  });
+  zonaToast.addEventListener("pointermove", (e) => {
+    if (!trascinaToast) return;
+    trascinaToast.dx = e.clientX - trascinaToast.x;
+    trascinaToast.dy = Math.max(-12, e.clientY - trascinaToast.y);
+    zonaToast.style.transform = `translate(calc(-50% + ${trascinaToast.dx}px), ${trascinaToast.dy}px)`;
+    zonaToast.style.opacity = String(Math.max(0.25, 1 - Math.max(Math.abs(trascinaToast.dx) / 220, trascinaToast.dy / 120)));
+  });
+  function fineTrascinaToast() {
+    if (!trascinaToast) return;
+    const { dx, dy } = trascinaToast;
+    trascinaToast = null;
+    zonaToast.classList.remove("drag");
+    if (Math.abs(dx) > 70 || dy > 40) {
+      clearTimeout(timerToast);
+      zonaToast.style.transform = `translate(calc(-50% + ${dx * 3}px), ${Math.max(dy, 0) * 3}px)`;
+      zonaToast.style.opacity = "0";
+      setTimeout(() => { zonaToast.classList.remove("on"); zonaToast.style.transform = ""; zonaToast.style.opacity = ""; }, 220);
+    } else {
+      zonaToast.style.transform = "";
+      zonaToast.style.opacity = "";
+      riprendiToast();
+    }
+  }
+  zonaToast.addEventListener("pointerup", fineTrascinaToast);
+  zonaToast.addEventListener("pointercancel", fineTrascinaToast);
+
+  function cestinoAperto() { return menu.dataset.vista === "cestino"; }
+  function caricaCestino() {
+    delete document.getElementById("cestino-lista").dataset.selezione;
+    return htmx.ajax("GET", "/cestino", { target: "#cestino-lista", swap: "innerHTML" });
+  }
+  function mostraCestino(si) {
+    if (si) {
+      menu.dataset.vista = "cestino";
+      caricaCestino();
+      document.getElementById("chiudi-cestino").focus();
+    } else {
+      delete menu.dataset.vista;
+      apriCestino.focus();
+    }
+  }
+  apriCestino.addEventListener("click", () => mostraCestino(true));
+  document.getElementById("chiudi-cestino").addEventListener("click", () => mostraCestino(false));
+
+  document.addEventListener("toast", (e) => mostraToast(e.detail));
+  document.addEventListener("cestino", (e) => {
+    contatore.textContent = e.detail.n;
+    apriCestino.setAttribute("aria-label", `Apri il cestino, ${e.detail.n} conversazioni`);
+    if (cestinoAperto()) caricaCestino();
+    if (e.detail.home) vai("/", true);
+  });
+  document.addEventListener("click", (e) => {
+    const bt = e.target.closest('[data-azione="chiedi-definitiva"], [data-azione="annulla-definitiva"]');
+    if (!bt) return;
+    const voce = bt.closest(".cest-voce");
+    const chiedi = bt.dataset.azione === "chiedi-definitiva";
+    voce.querySelector(".cest-azioni").hidden = chiedi;
+    voce.querySelector(".cest-conferma").hidden = !chiedi;
+    voce.classList.toggle("chiede", chiedi);
+    voce.querySelector(chiedi ? '[data-azione="annulla-definitiva"]' : '[data-azione="chiedi-definitiva"]').focus();
+  });
+
+  const listaCestino = document.getElementById("cestino-lista");
+  let azionePendente = null;
+  const idCestino = () => [...listaCestino.querySelectorAll(".cest-voce")].map((v) => v.dataset.id);
+  const idSelezionati = () => [...listaCestino.querySelectorAll(".cest-check:checked")].map((c) => c.closest(".cest-voce").dataset.id);
+  const plurale = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`;
+  function aggiornaSelezione() {
+    const n = idSelezionati().length;
+    listaCestino.querySelector(".cest-sel-n").textContent = plurale(n, "selezionata", "selezionate");
+    listaCestino.querySelectorAll('[data-azione="cest-ripristina-sel"], [data-azione="cest-elimina-sel"]').forEach((b) => { b.disabled = n === 0; });
+  }
+  function modoSelezione(si) {
+    if (si) listaCestino.dataset.selezione = "si"; else delete listaCestino.dataset.selezione;
+    listaCestino.querySelector('[data-azione="cest-seleziona"]').setAttribute("aria-pressed", String(si));
+    listaCestino.querySelector(".cest-sel-barra").hidden = !si;
+    listaCestino.querySelectorAll(".cest-check").forEach((c) => { c.checked = false; });
+    aggiornaSelezione();
+  }
+  function chiediMassa(testo, tipo, ids) {
+    azionePendente = { tipo, ids };
+    const riquadro = listaCestino.querySelector(".cest-conf-massa");
+    riquadro.querySelector(".cest-conf-testo").textContent = testo;
+    riquadro.hidden = false;
+    riquadro.querySelector('[data-azione="cest-no"]').focus();
+  }
+  function eseguiMassa(tipo, ids) {
+    const valori = { ids: ids.join(",") };
+    if (tipo === "ripristina") htmx.ajax("POST", "/cestino/ripristina", { target: "#convs", swap: "outerHTML", values: valori });
+    else htmx.ajax("POST", "/cestino/elimina", { target: "#cestino-lista", swap: "none", values: valori });
+  }
+  listaCestino.addEventListener("change", (e) => { if (e.target.matches(".cest-check")) aggiornaSelezione(); });
+  listaCestino.addEventListener("click", (e) => {
+    const bt = e.target.closest('[data-azione^="cest-"]');
+    if (!bt) return;
+    const azione = bt.dataset.azione;
+    const tutte = idCestino();
+    if (azione === "cest-seleziona") modoSelezione(listaCestino.dataset.selezione !== "si");
+    else if (azione === "cest-tutte") {
+      const spunte = [...listaCestino.querySelectorAll(".cest-check")];
+      const tutteSpuntate = spunte.every((c) => c.checked);
+      spunte.forEach((c) => { c.checked = !tutteSpuntate; });
+      aggiornaSelezione();
+    }
+    else if (azione === "cest-ripristina-tutte") eseguiMassa("ripristina", tutte);
+    else if (azione === "cest-ripristina-sel") eseguiMassa("ripristina", idSelezionati());
+    else if (azione === "cest-svuota") chiediMassa(`Svuotare il cestino? ${plurale(tutte.length, "conversazione sparisce", "conversazioni spariscono")} per sempre.`, "elimina", tutte);
+    else if (azione === "cest-elimina-sel") {
+      const ids = idSelezionati();
+      chiediMassa(`Eliminare per sempre ${plurale(ids.length, "conversazione", "conversazioni")}? Non si recupera.`, "elimina", ids);
+    }
+    else if (azione === "cest-no") { azionePendente = null; listaCestino.querySelector(".cest-conf-massa").hidden = true; }
+    else if (azione === "cest-si" && azionePendente) { const { tipo, ids } = azionePendente; azionePendente = null; eseguiMassa(tipo, ids); }
+  });
+
+  const PERCORSI_AVVISATI = /^\/(c\/|cestino)/;
+  function richiestaFallita(e) {
+    const percorso = e.detail.pathInfo?.requestPath || e.detail.requestConfig?.path || "";
+    if (PERCORSI_AVVISATI.test(percorso)) mostraToast({ testo: "Non sono riuscito a completare l'operazione. Riprova.", errore: true });
+  }
+  document.addEventListener("htmx:responseError", richiestaFallita);
+  document.addEventListener("htmx:sendError", richiestaFallita);
+
+  /* menu delle conversazioni */
+  const menuCv = document.getElementById("menu-cv");
+  let menuDi = null;
+
+  function chiudiMenuConv(rimettiFuoco) {
+    if (!menuDi) return;
+    menuDi.bottone.setAttribute("aria-expanded", "false");
+    menuCv.hidden = true;
+    if (rimettiFuoco) menuDi.bottone.focus();
+    menuDi = null;
+  }
+  function apriMenuConv(bottone) {
+    chiudiMenuConv(false);
+    const cv = bottone.closest(".cv");
+    const fissata = cv.dataset.fissata === "si";
+    menuDi = { id: cv.dataset.id, fissata, bottone, cv };
+    bottone.setAttribute("aria-expanded", "true");
+    menuCv.querySelector('[data-voce="fissa"] .et').textContent = fissata ? "Rimuovi dai fissati" : "Fissa";
+    menuCv.querySelector('[data-ico="fissa"]').hidden = fissata;
+    menuCv.querySelector('[data-ico="togli"]').hidden = !fissata;
+    const pos = Number(cv.dataset.pos), tot = Number(cv.dataset.tot);
+    const su = menuCv.querySelector('[data-voce="su"]'), giu = menuCv.querySelector('[data-voce="giu"]');
+    su.hidden = giu.hidden = !fissata;
+    su.disabled = !fissata || pos <= 0;
+    giu.disabled = !fissata || pos >= tot - 1;
+    menuCv.hidden = false;
+    const r = bottone.getBoundingClientRect();
+    const larghezza = menuCv.offsetWidth, altezza = menuCv.offsetHeight;
+    const x = Math.max(8, Math.min(r.right - larghezza, innerWidth - larghezza - 8));
+    const sotto = r.bottom + 4;
+    const y = sotto + altezza > innerHeight - 8 ? Math.max(8, r.top - altezza - 4) : sotto;
+    menuCv.style.left = x + "px";
+    menuCv.style.top = y + "px";
+    menuCv.querySelector("button").focus();
+  }
+  function eseguiVoce(voce) {
+    if (!menuDi) return;
+    const { id, fissata, cv } = menuDi;
+    chiudiMenuConv(false);
+    if (voce === "fissa") {
+      htmx.ajax("POST", `/c/${id}/fissa?fissata=${!fissata}`, { target: "#convs", swap: "outerHTML" });
+    } else if (voce === "su" || voce === "giu") {
+      htmx.ajax("POST", `/c/${id}/sposta?verso=${voce}`, { target: "#convs", swap: "outerHTML" });
+    } else if (voce === "elimina") {
+      htmx.ajax("DELETE", `/c/${id}`, { target: "#convs", swap: "outerHTML" });
+    } else if (voce === "rinomina") {
+      rinominaInline(cv);
+    }
+  }
+  function rinominaInline(cv) {
+    const riga = cv.querySelector(".row"), tx = riga.querySelector(".tx");
+    const vecchio = tx.querySelector(".t").textContent.trim();
+    const campo = document.createElement("input");
+    campo.className = "rinomina";
+    campo.type = "text";
+    campo.maxLength = 120;
+    campo.value = vecchio;
+    campo.setAttribute("aria-label", "Nuovo titolo della conversazione");
+    tx.hidden = true;
+    riga.insertBefore(campo, tx);
+    campo.focus();
+    campo.select();
+    let finito = false;
+    const chiudi = () => { campo.remove(); tx.hidden = false; };
+    const salva = () => {
+      if (finito) return;
+      finito = true;
+      const nuovo = campo.value.trim();
+      if (!nuovo || nuovo === vecchio) { chiudi(); return; }
+      htmx.ajax("POST", `/c/${cv.dataset.id}/rinomina`, { target: "#convs", swap: "outerHTML", values: { titolo: nuovo } })
+        .then(sincronizzaTitolo, chiudi);
+    };
+    campo.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); salva(); }
+      else if (e.key === "Escape") { e.stopPropagation(); finito = true; chiudi(); }
+    });
+    campo.addEventListener("blur", salva);
   }
   document.addEventListener("click", (e) => {
-    const x = e.target.closest('[data-azione="mostra-elimina"]');
-    if (x) { const cv = x.closest(".cv"); chiudiRighe(cv); apriRiga(cv, !cv.classList.contains("sw")); return; }
-    if (!e.target.closest(".cv")) chiudiRighe(null);
-  });
-  let trascina = null;
-  document.addEventListener("pointerdown", (e) => {
-    const riga = e.target.closest(".cv .row");
-    if (!riga || e.pointerType === "mouse") return;
-    trascina = { riga, cv: riga.closest(".cv"), x: e.clientX, y: e.clientY, dx: 0, attivo: false, base: riga.closest(".cv").classList.contains("sw") ? -LARGHEZZA : 0 };
-  });
-  document.addEventListener("pointermove", (e) => {
-    if (!trascina) return;
-    const dx = e.clientX - trascina.x, dy = e.clientY - trascina.y;
-    if (!trascina.attivo) {
-      if (Math.abs(dx) < 8 || Math.abs(dy) > Math.abs(dx)) return;
-      trascina.attivo = true;
-      trascina.riga.classList.add("drag");
-      trascina.riga.setPointerCapture(e.pointerId);
-      chiudiRighe(trascina.cv);
+    const apri = e.target.closest('[data-azione="menu-conv"]');
+    if (apri) {
+      if (menuDi && menuDi.bottone === apri) chiudiMenuConv(false);
+      else apriMenuConv(apri);
+      return;
     }
-    trascina.dx = Math.max(-LARGHEZZA, Math.min(0, trascina.base + dx));
-    trascina.riga.style.transform = `translateX(${trascina.dx}px)`;
+    const voce = e.target.closest("#menu-cv [data-voce]");
+    if (voce) { eseguiVoce(voce.dataset.voce); return; }
+    chiudiMenuConv(false);
   });
-  function finisciTrascinamento() {
-    if (!trascina) return;
-    const { riga, cv, dx, attivo } = trascina;
-    riga.classList.remove("drag");
-    if (attivo) {
-      apriRiga(cv, dx < -SOGLIA);
-      riga.addEventListener("click", (ev) => ev.preventDefault(), { once: true, capture: true });
+  document.addEventListener("keydown", (e) => {
+    if (menuDi) {
+      const tasti = { p: "fissa", r: "rinomina", Delete: "elimina", Backspace: "elimina" };
+      const voce = tasti[e.key] || tasti[e.key.toLowerCase?.()];
+      if (e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); chiudiMenuConv(true); }
+      else if (voce && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); eseguiVoce(voce); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const voci = [...menuCv.querySelectorAll("button:not([hidden]):not(:disabled)")];
+        const ora = voci.indexOf(document.activeElement);
+        voci[(ora + (e.key === "ArrowDown" ? 1 : -1) + voci.length) % voci.length].focus();
+      } else if (e.key === "Tab") chiudiMenuConv(false);
+    } else if (e.key === "Escape" && zonaToast.classList.contains("on")) {
+      nascondiToast();
     }
-    trascina = null;
-  }
-  document.addEventListener("pointerup", finisciTrascinamento);
-  document.addEventListener("pointercancel", finisciTrascinamento);
+  }, true);
+  let trascinato = null, ordinePrima = "";
+  const idFissate = () => [...document.querySelectorAll('#convs .cv[data-fissata="si"]')].map((x) => x.dataset.id).join(",");
+  document.addEventListener("mousedown", (e) => {
+    const g = e.target.closest?.(".grip");
+    if (g) g.closest(".cv").draggable = true;
+  });
+  document.addEventListener("dragstart", (e) => {
+    const cv = e.target.closest?.('.cv[data-fissata="si"]');
+    if (!cv || !cv.draggable) return;
+    chiudiMenuConv(false);
+    trascinato = cv;
+    ordinePrima = idFissate();
+    cv.classList.add("sposta");
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", cv.dataset.id);
+  });
+  document.addEventListener("dragover", (e) => {
+    if (!trascinato) return;
+    const su = e.target.closest?.('.cv[data-fissata="si"]');
+    if (!su || su === trascinato) return;
+    e.preventDefault();
+    const r = su.getBoundingClientRect();
+    su.parentNode.insertBefore(trascinato, e.clientY > r.top + r.height / 2 ? su.nextSibling : su);
+  });
+  document.addEventListener("drop", (e) => { if (trascinato) e.preventDefault(); });
+  document.addEventListener("dragend", () => {
+    if (!trascinato) return;
+    const cv = trascinato;
+    trascinato = null;
+    cv.classList.remove("sposta");
+    cv.draggable = false;
+    const ids = idFissate();
+    if (ids !== ordinePrima) htmx.ajax("PUT", "/c/fissate/ordine", { target: "#convs", swap: "outerHTML", values: { ids } });
+  });
+  document.getElementById("convs").parentElement.addEventListener("scroll", () => chiudiMenuConv(false), true);
 
   /* campo di scrittura */
   function adattaCampo() {
@@ -492,14 +773,18 @@
   function aggiornaElenco() {
     if (!window.htmx || !app.dataset.conv) return;
     htmx.ajax("GET", `/sidebar?corrente=${encodeURIComponent(app.dataset.conv)}`, { target: "#convs", swap: "outerHTML" }).then(() => {
-      const attuale = document.querySelector('.cv[aria-current="true"] .t');
-      const titolo = document.querySelector(".mh h2");
-      if (attuale && titolo && titolo.textContent !== attuale.textContent) {
-        titolo.textContent = attuale.textContent;
-        document.title = attuale.textContent;
-      }
+      sincronizzaTitolo();
       segnaLive();
     });
+  }
+  function sincronizzaTitolo() {
+    const attuale = document.querySelector('.cv[aria-current="true"] .t');
+    const titolo = document.querySelector(".mh h2");
+    if (attuale && titolo && titolo.textContent !== attuale.textContent) {
+      titolo.textContent = attuale.textContent;
+      document.title = attuale.textContent;
+    }
+    segnaLive();
   }
   /* cambio conversazione senza ricaricare la pagina */
   const RE_URL = /^\/(?:c\/([0-9a-f-]{36}))?$/i;
@@ -531,7 +816,6 @@
     apriMenu(false);
     if (id === (app.dataset.conv || "")) return;
     const mio = ++tokenVai;
-    chiudiRighe(null);
     segnaCorrente(id);
     msgs.classList.add("out");
     titoloH.classList.add("out");
