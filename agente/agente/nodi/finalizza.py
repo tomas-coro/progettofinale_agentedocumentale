@@ -101,12 +101,21 @@ def _non_verificabili(allergeni: list[str]) -> list[dict]:
     ]
 
 
+def _chiave(allergene: str) -> str:
+    """Forma confrontabile di un nome: «altro:Kiwi » e «kiwi» diventano entrambi «kiwi».
+
+    Serve perché nel prompt il modello vede gli allergeni senza il prefisso «altro:»
+    e li passa così a verifica_allergeni.
+    """
+    return allergene.strip().lower().removeprefix("altro:").strip()
+
+
 def _manca_verifica(esiti: list[dict] | None, allergeni_utente: list[str]) -> bool:
     """Vero se la scheda non ha l'esito di tutti gli allergeni dell'utente."""
     if esiti is None:
         return True
-    verificati = {e["allergene"] for e in esiti}
-    return any(a not in verificati for a in allergeni_utente)
+    verificati = {_chiave(e["allergene"]) for e in esiti}
+    return any(_chiave(a) not in verificati for a in allergeni_utente)
 
 
 def crea_nodo_finalizza(esegui: Esecutore, prodotti_recenti_max: int):

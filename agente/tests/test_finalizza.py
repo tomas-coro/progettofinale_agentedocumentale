@@ -140,3 +140,43 @@ async def test_avvisi_emessi_come_token(prodotto_1, esegui_mai):
     stato, eventi = await esegui_nodo(crea_nodo_finalizza(esegui_mai, 5), st)
     assert [e["dati"]["testo"] for e in eventi if e["evento"] == "token"] == ["\n\n> ⚠ " + a for a in stato["avvisi"]]
     assert stato["avvisi"] == [AVVISO_ETICHETTA]
+
+
+def verifica_fatta(allergene, esito="presente"):
+    """Risultato di verifica_allergeni chiamato dal modello sui Frollini Dorati."""
+    return {
+        "esito": "ok",
+        "prodotto": {"codice_a_barre": "0000000000001", "nome": "Frollini Dorati"},
+        "marca": "Forno Alfa",
+        "esiti": [{"allergene": allergene, "esito": esito, "campo": None, "dettaglio": ""}],
+    }
+
+
+async def test_allergene_altro_verificato_dal_modello_non_viene_sovrascritto(prodotto_1, esegui_mai):
+    # Il router ha salvato «altro:uovo»; il modello ha verificato «uovo» (senza prefisso) → presente.
+    st = {
+        **turno(
+            tm("cerca_prodotto", {"esito": "ok", "prodotti": [prodotto_1]}, "t1"),
+            tm("verifica_allergeni", verifica_fatta("uovo"), "t2"),
+            AIMessage("Contiene uova."),
+        ),
+        "allergeni_utente": ["altro:uovo"],
+        "prodotti_recenti": [],
+    }
+    stato, _ = await esegui_nodo(crea_nodo_finalizza(esegui_mai, 5), st)
+    assert stato["schede_prodotto"][0]["allergeni"][0]["esito"] == "presente"
+    assert stato["avvisi"] == [AVVISO_ETICHETTA]
+
+
+async def test_allergene_altro_kiwi_non_riverificato(prodotto_1, esegui_mai):
+    st = {
+        **turno(
+            tm("cerca_prodotto", {"esito": "ok", "prodotti": [prodotto_1]}, "t1"),
+            tm("verifica_allergeni", verifica_fatta("Kiwi", "non_verificabile"), "t2"),
+            AIMessage("Controlla l'etichetta."),
+        ),
+        "allergeni_utente": ["altro:kiwi"],
+        "prodotti_recenti": [],
+    }
+    stato, _ = await esegui_nodo(crea_nodo_finalizza(esegui_mai, 5), st)
+    assert stato["avvisi"] == [AVVISO_ETICHETTA]

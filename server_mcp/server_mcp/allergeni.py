@@ -72,12 +72,11 @@ for _canonico, _voce in ALLERGENI.items():
 def risolvi_allergene(testo: str) -> str | None:
     """Restituisce il nome canonico dell'allergene, oppure None se non è tra i 14.
 
-    Gli allergeni «altro:...» (es. «altro:kiwi») sono per definizione fuori
-    dai 14 e quindi restituiscono sempre None.
+    Il prefisso «altro:» viene tolto prima di cercare: il router può salvare
+    per errore un sinonimo dei 14 come «altro:uovo», che deve valere «uova».
+    Un vero allergene fuori dai 14 (es. «altro:kiwi») resta None.
     """
-    pulito = testo.strip().lower()
-    if pulito.startswith("altro:"):
-        return None
+    pulito = testo.strip().lower().removeprefix("altro:")
     return _INDICE.get(_normalizza(pulito))
 
 

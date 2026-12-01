@@ -23,6 +23,9 @@ PROD = {
         ("frutta_a_guscio", "frutta_a_guscio"),
         ("kiwi", None),
         ("altro:kiwi", None),
+        # Un allergene dei 14 salvato per errore come «altro:» viene comunque riconosciuto.
+        ("altro:uovo", "uova"),
+        ("altro: Nocciole", "frutta_a_guscio"),
     ],
 )
 def test_risolvi_allergene(testo, atteso):
