@@ -172,7 +172,7 @@ def crea_app(grafo, controlla_salute: Callable[[], Awaitable[dict]], lifespan=No
 
 async def prepara_grafo(imp: Impostazioni):
     """Collega server MCP e modello e costruisce il grafo."""
-    strumenti, esegui = await carica_esecutore(imp.mcp_url)
+    strumenti, esegui = await carica_esecutore(imp.mcp_url, imp.mcp_tentativi_extra, imp.mcp_pausa_s)
     modello_agente, modello_router = crea_modelli(imp, strumenti)
     # Token sempre occupati: prompt di sistema e descrizioni degli strumenti.
     schemi = json.dumps([convert_to_openai_tool(s) for s in strumenti], ensure_ascii=False)

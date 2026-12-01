@@ -17,6 +17,8 @@ class Impostazioni(BaseSettings):
 
     # Indirizzo del server MCP con gli strumenti.
     mcp_url: str = "http://mcp:8000/mcp"
+    mcp_tentativi_extra: int = 2  # nuovi tentativi se il server MCP ha un guasto tecnico
+    mcp_pausa_s: float = 1.0  # attesa tra un tentativo e l'altro
 
     # Limiti del grafo e del contesto.
     max_iterazioni: int = 6  # chiamate al modello per turno
