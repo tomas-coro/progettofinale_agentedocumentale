@@ -216,35 +216,43 @@
   }
   const riduciMovimento = matchMedia("(prefers-reduced-motion: reduce)");
 
+  const CARATTERI_AL_SECONDO = 75;
+
   function creaScrittore(el) {
-    let coda = "", mostrato = "", attivo = false, inAttesa = [];
+    let coda = "", mostrato = "", attivo = false, inAttesa = [], ultimo = 0, resto = 0;
     function disegna() {
       el.innerHTML = md.render(mostrato);
       numeraCitazioni(el, null);
-      let ultimo = el;
-      while (ultimo.lastElementChild && !["TABLE", "PRE"].includes(ultimo.lastElementChild.tagName)) ultimo = ultimo.lastElementChild;
+      let fondo = el;
+      while (fondo.lastElementChild && !["TABLE", "PRE"].includes(fondo.lastElementChild.tagName)) fondo = fondo.lastElementChild;
       const cursore = document.createElement("span");
       cursore.className = "cursore";
       cursore.setAttribute("aria-hidden", "true");
-      ultimo.append(cursore);
+      fondo.append(cursore);
     }
-    function passo() {
+    function passo(ora) {
       if (!coda) {
         attivo = false;
         inAttesa.splice(0).forEach((risolvi) => risolvi());
         return;
       }
-      const n = riduciMovimento.matches ? coda.length : Math.max(1, Math.ceil(coda.length / 8));
-      mostrato += coda.slice(0, n);
-      coda = coda.slice(n);
-      disegna();
-      if (el.isConnected) vaiInFondo(false);
+      const dt = Math.min(64, ora - ultimo);
+      ultimo = ora;
+      resto += (CARATTERI_AL_SECONDO + coda.length * 0.6) * dt / 1000;
+      const n = riduciMovimento.matches ? coda.length : Math.floor(resto);
+      if (n > 0) {
+        resto -= n;
+        mostrato += coda.slice(0, n);
+        coda = coda.slice(n);
+        disegna();
+        if (el.isConnected) vaiInFondo(false);
+      }
       requestAnimationFrame(passo);
     }
     return {
       aggiungi(testo) {
         coda += testo;
-        if (!attivo) { attivo = true; requestAnimationFrame(passo); }
+        if (!attivo) { attivo = true; ultimo = performance.now(); resto = 0; requestAnimationFrame(passo); }
       },
       svuotato() {
         return !coda && !attivo ? Promise.resolve() : new Promise((risolvi) => inAttesa.push(risolvi));
@@ -256,6 +264,46 @@
     };
   }
 
+
+  function contaSu(el, ritardo) {
+    const finale = el.textContent.trim();
+    const m = finale.match(/^(\d+(?:[.,]\d{1,2})?)(.*)$/s);
+    if (!m) return;
+    const virgola = m[1].includes(",");
+    const numero = parseFloat(m[1].replace(",", "."));
+    const decimali = (m[1].split(/[.,]/)[1] || "").length;
+    const scrivi = (v) => {
+      const t = v.toFixed(decimali);
+      el.textContent = (virgola ? t.replace(".", ",") : t) + m[2];
+    };
+    scrivi(0);
+    setTimeout(() => {
+      const inizio = performance.now();
+      const giro = (ora) => {
+        const k = Math.min(1, (ora - inizio) / 520);
+        if (k >= 1) { el.textContent = finale; return; }
+        scrivi(numero * (1 - Math.pow(1 - k, 3)));
+        requestAnimationFrame(giro);
+      };
+      requestAnimationFrame(giro);
+    }, ritardo);
+  }
+
+  function preparaPezzi(dove, selettori, conteggio) {
+    const pezzi = [...dove.querySelectorAll(selettori)];
+    const passo = Math.min(110, Math.round(900 / Math.max(1, pezzi.length)));
+    dove.style.setProperty("--passo", passo + "ms");
+    pezzi.forEach((p, i) => {
+      p.style.setProperty("--i", i);
+      p.classList.add("pz");
+      if (conteggio && p.matches(".valori > div")) contaSu(p.querySelector("dd"), i * passo);
+    });
+    return pezzi.length * passo + 700;
+  }
+
+  const PEZZI_SCHEDE = ".stamp, .scheda header > div, .scheda .ns, .scheda .ns-nd, .per100, .valori > div, .allergeni li";
+  const PEZZI_FONTI = ".fonti .lbl, .note li";
+
   async function rendi(percorso, dati) {
     const r = await fetch(percorso, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dati) });
     if (!r.ok) throw new Error(`Rendering ${percorso} fallito (${r.status}).`);
@@ -265,12 +313,13 @@
   async function invia(testo) {
     inCorso = true;
     bottone.disabled = true;
+    const partenza = campo.getBoundingClientRect();
     campo.value = "";
     adattaCampo();
     const vuoto = document.getElementById("vuoto");
     if (vuoto) vuoto.remove();
 
-    const utente = nodo('<div class="u"></div>');
+    const utente = nodo('<div class="u fermo"></div>');
     utente.textContent = testo;
     msgs.appendChild(utente);
 
@@ -278,29 +327,42 @@
       '<article class="a pending" aria-busy="true">' + mascotte("chew", "sm") +
       '<div class="ans"><div class="att"><span>Gnam sta cercando la risposta</span></div><div class="sk" aria-hidden="true"><i></i><i></i><i></i></div>' +
       '<div class="steps" role="status" aria-live="polite"></div>' +
-      '<div class="bgrid"><aside class="margine extra-schede" aria-label="Prodotti" hidden></aside>' +
+      '<div class="bgrid"><aside class="margine extra-schede" aria-label="Prodotti"></aside>' +
       '<div class="col-testo"><div class="testo" hidden></div><div class="extra-fonti"></div></div></div></div></article>'
     );
     msgs.appendChild(attesa);
     vaiInFondo(true);
+    nasceDalCampo(utente, partenza);
 
     const sk = attesa.querySelector(".sk"), passi = attesa.querySelector(".steps"), att = attesa.querySelector(".att");
     const live = attesa.querySelector(".testo");
     const slot = { schede: attesa.querySelector(".extra-schede"), fonti: attesa.querySelector(".extra-fonti") };
     const scrittore = creaScrittore(live);
     let errore = null, concluso = false, dopoIlTesto = Promise.resolve(), mia = null;
-    let testoTotale = "", schedeRicevute = null, idFonti = new Set();
+    let testoTotale = "", schedeRicevute = null, fontiRicevute = null, idFonti = new Set();
 
-    function mostraDopoIlTesto(percorso, dati, dove, scopri) {
+    async function compari(percorso, dati, dove, selettori, prima) {
+      const html = await rendi(percorso, dati);
+      const t = document.createElement("template");
+      t.innerHTML = html.trim();
+      dove.append(t.content);
+      const durata = preparaPezzi(dove, selettori, percorso === "/render/schede");
+      if (prima) prima();
+      if (dove.isConnected) vaiInFondo(false);
+      if (!riduciMovimento.matches) await pausa(durata);
+    }
+
+    function componiFinale(dati) {
       dopoIlTesto = dopoIlTesto
         .then(() => scrittore.svuotato())
-        .then(() => rendi(percorso, dati))
-        .then((html) => {
-          const t = document.createElement("template");
-          t.innerHTML = html.trim();
-          dove.append(t.content);
-          if (scopri) scopri();
-          if (dove.isConnected) vaiInFondo(false);
+        .then(async () => {
+          if (schedeRicevute) {
+            const allergeni = Array.isArray(dati.allergeni_utente) ? dati.allergeni_utente : [];
+            await compari("/render/schede", { schede: schedeRicevute, allergeni_utente: allergeni }, slot.schede, PEZZI_SCHEDE, () => {
+              slot.schede.closest(".bgrid").classList.add("con-margine");
+            });
+          }
+          if (fontiRicevute) await compari("/render/fonti", { fonti: fontiRicevute, testo: testoTotale }, slot.fonti, PEZZI_FONTI);
         })
         .catch((e) => console.error(e));
     }
@@ -338,7 +400,7 @@
           } else if (ev.nome === "fonti") {
             if (Array.isArray(ev.dati) && ev.dati.length) {
               idFonti = new Set(ev.dati.map((f) => f.id));
-              mostraDopoIlTesto("/render/fonti", { fonti: ev.dati, testo: testoTotale }, slot.fonti);
+              fontiRicevute = ev.dati;
             }
           } else if (ev.nome === "schede_prodotto") {
             if (Array.isArray(ev.dati) && ev.dati.length) schedeRicevute = ev.dati;
@@ -346,13 +408,7 @@
             errore = ev.dati.messaggio || "Errore sconosciuto.";
           } else if (ev.nome === "fine") {
             concluso = true;
-            if (schedeRicevute) {
-              const allergeni = Array.isArray(ev.dati.allergeni_utente) ? ev.dati.allergeni_utente : [];
-              mostraDopoIlTesto("/render/schede", { schede: schedeRicevute, allergeni_utente: allergeni }, slot.schede, () => {
-                slot.schede.hidden = false;
-                slot.schede.closest(".bgrid").classList.add("con-margine");
-              });
-            }
+            componiFinale(ev.dati);
           }
           if (attesa.isConnected) vaiInFondo(false);
         }
@@ -395,6 +451,18 @@
     risposta.querySelectorAll(`[data-n="${n}"]`).forEach((x) => x.classList.add("lit"));
     if (colpita.classList.contains("cit")) risposta.querySelector(`.note li[data-n="${n}"]`)?.scrollIntoView({ block: "nearest" });
   });
+
+  function nasceDalCampo(bolla, da) {
+    if (riduciMovimento.matches || !bolla.animate) return;
+    const a = bolla.getBoundingClientRect();
+    const dx = da.right - 60 - a.right;
+    const dy = da.top + da.height / 2 - (a.top + a.height / 2);
+    bolla.style.transformOrigin = "100% 100%";
+    bolla.animate(
+      [{ transform: `translate(${dx}px, ${dy}px) scale(.55)`, opacity: 0.25 }, { transform: "none", opacity: 1 }],
+      { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" }
+    );
+  }
 
   function mostraErrore(attesa, messaggio, testo) {
     const err = nodo(
