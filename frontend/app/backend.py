@@ -50,6 +50,10 @@ async def elenco() -> list[dict]:
     return (await _richiesta("GET", "/api/chat")).json()
 
 
+async def cerca(q: str) -> list[dict]:
+    return (await _richiesta("GET", "/api/chat/cerca", params={"q": q})).json()
+
+
 async def leggi(conv_id: uuid.UUID) -> dict:
     return (await _richiesta("GET", f"/api/chat/{conv_id}")).json()
 

@@ -21,7 +21,7 @@ def test_conversazione_con_messaggi(client, be):
     be.imposta("GET", f"/api/chat/{ID}", conversazione([messaggio("utente", "Ciao"), messaggio(contenuto="**Risposta** utile")]))
     r = client.get(f"/c/{ID}")
     assert r.status_code == 200
-    assert '<div class="u">Ciao</div>' in r.text
+    assert '<div class="u" data-mid="m1">Ciao</div>' in r.text
     assert "<strong>Risposta</strong>" in r.text
     assert f'data-conv="{ID}"' in r.text
     assert 'id="vuoto"' not in r.text
@@ -514,3 +514,35 @@ def risultato(titolo, testo, eliminata_il=None, nel_titolo=False, mid="m9"):
             "posizione_fissata": None, "eliminata_il": eliminata_il, "nel_titolo": nel_titolo,
             "corrispondenze": [{"id": mid, "ruolo": "utente", "contenuto": testo}] if testo else []}
 
+
+def test_cerca_evidenzia_senza_badare_ad_accenti_e_maiuscole(client, be):
+    be.imposta("GET", "/api/chat/cerca", [risultato("Più zucchero?", "Quanto ZUCCHERO al giorno, più o meno?", nel_titolo=True)])
+    r = client.get("/cerca", params={"q": "piu"})
+    assert r.status_code == 200
+    assert "<mark>Più</mark>" in r.text
+    assert 'data-mid="m9"' in r.text and f'data-id="{ID}"' in r.text
+
+
+def test_cerca_non_esegue_html_dei_messaggi(client, be):
+    be.imposta("GET", "/api/chat/cerca", [risultato("x", "prova <script>alert(1)</script> ok")])
+    r = client.get("/cerca", params={"q": "prova"})
+    assert "<script>alert" not in r.text and "&lt;script&gt;" in r.text
+
+
+def test_cerca_segna_il_cestino_e_offre_ripristina(client, be):
+    be.imposta("GET", "/api/chat/cerca", [risultato("Olio", "olio extravergine", eliminata_il="2026-11-20T10:00:00+00:00")])
+    r = client.get("/cerca", params={"q": "olio"})
+    assert "Nel cestino" in r.text and 'data-cestino="si"' in r.text and "ripristina-ricerca" in r.text
+
+
+def test_cerca_senza_risultati_lo_dice_e_con_meno_di_due_lettere_non_chiama_il_backend(client, be):
+    be.imposta("GET", "/api/chat/cerca", [])
+    assert "non ha trovato nulla" in client.get("/cerca", params={"q": "zzz"}).text
+    be.chiamate.clear()
+    assert client.get("/cerca", params={"q": "a"}).status_code == 204
+    assert be.chiamate == []
+
+
+def test_cerca_con_backend_giu_da_errore_visibile(client, be):
+    be.imposta("GET", "/api/chat/cerca", {"detail": "boom"}, stato=500)
+    assert client.get("/cerca", params={"q": "olio"}, headers={"HX-Request": "true"}).status_code == 503

@@ -1,5 +1,6 @@
 import math
 import re
+import unicodedata
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -170,3 +171,43 @@ def url_sicuro(url) -> str | None:
         return url
     return None
 
+
+def _normalizza_con_indici(testo: str) -> tuple[str, list[int]]:
+    caratteri, indici = [], []
+    for i, c in enumerate(testo):
+        for n in unicodedata.normalize("NFD", c.lower()):
+            if not unicodedata.combining(n):
+                caratteri.append(n)
+                indici.append(i)
+    return "".join(caratteri), indici
+
+
+def _trova(testo: str, q: str) -> tuple[int, int] | None:
+    ago, _ = _normalizza_con_indici(q.strip())
+    if not ago:
+        return None
+    pagliaio, indici = _normalizza_con_indici(testo)
+    pos = pagliaio.find(ago)
+    if pos < 0:
+        return None
+    return indici[pos], indici[pos + len(ago) - 1] + 1
+
+
+def evidenzia(testo: str, q: str) -> Markup:
+    trovato = _trova(testo, q)
+    if not trovato:
+        return Markup.escape(testo)
+    a, b = trovato
+    return Markup.escape(testo[:a]) + Markup("<mark>") + Markup.escape(testo[a:b]) + Markup("</mark>") + Markup.escape(testo[b:])
+
+
+def frammento(testo: str, q: str, prima: int = 28, dopo: int = 70) -> Markup:
+    una_riga = " ".join(testo.split())
+    trovato = _trova(una_riga, q)
+    if not trovato:
+        return Markup.escape(una_riga[: prima + dopo])
+    a, b = trovato
+    inizio = max(0, a - prima)
+    fine = min(len(una_riga), b + dopo)
+    pezzo = una_riga[inizio:fine]
+    return evidenzia(("…" if inizio > 0 else "") + pezzo + ("…" if fine < len(una_riga) else ""), q)

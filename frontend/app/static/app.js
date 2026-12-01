@@ -359,40 +359,88 @@
       nascondiToast();
     }
   }, true);
-  let trascinato = null, ordinePrima = "";
   const idFissate = () => [...document.querySelectorAll('#convs .cv[data-fissata="si"]')].map((x) => x.dataset.id).join(",");
-  document.addEventListener("mousedown", (e) => {
-    const g = e.target.closest?.(".grip");
-    if (g) g.closest(".cv").draggable = true;
-  });
-  document.addEventListener("dragstart", (e) => {
-    const cv = e.target.closest?.('.cv[data-fissata="si"]');
-    if (!cv || !cv.draggable) return;
+  let drag = null;
+  function avviaDrag(e, grip) {
+    const cv = grip.closest(".cv");
+    const lista = document.getElementById("convs");
+    const voci = [...lista.querySelectorAll('.cv[data-fissata="si"]')];
+    if (voci.length < 2) return;
     chiudiMenuConv(false);
-    trascinato = cv;
-    ordinePrima = idFissate();
-    cv.classList.add("sposta");
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", cv.dataset.id);
-  });
-  document.addEventListener("dragover", (e) => {
-    if (!trascinato) return;
-    const su = e.target.closest?.('.cv[data-fissata="si"]');
-    if (!su || su === trascinato) return;
     e.preventDefault();
-    const r = su.getBoundingClientRect();
-    su.parentNode.insertBefore(trascinato, e.clientY > r.top + r.height / 2 ? su.nextSibling : su);
+    grip.setPointerCapture(e.pointerId);
+    const da = voci.indexOf(cv);
+    const tops = voci.map((v) => v.offsetTop);
+    const passo = voci.length > 1 ? Math.abs(tops[1] - tops[0]) : cv.offsetHeight;
+    drag = { cv, lista, voci, da, a: da, tops, passo, y0: e.clientY, s0: lista.scrollTop, y: e.clientY, id: e.pointerId, ordinePrima: idFissate(), raf: 0, grip };
+    cv.classList.add("sposta");
+    lista.classList.add("in-drag");
+    voci.forEach((v) => { if (v !== cv) v.classList.add("scorre"); });
+    navigator.vibrate?.(8);
+    drag.raf = requestAnimationFrame(passoDrag);
+  }
+  function aggiornaDrag() {
+    const d = drag;
+    const dy = d.y - d.y0 + (d.lista.scrollTop - d.s0);
+    const min = d.tops[0] - d.tops[d.da], max = d.tops[d.tops.length - 1] - d.tops[d.da];
+    const dyC = Math.max(min, Math.min(max, dy));
+    d.cv.style.transform = `translateY(${dyC}px) scale(1.03)`;
+    const centro = d.tops[d.da] + dyC + d.cv.offsetHeight / 2;
+    let a = 0;
+    d.voci.forEach((v, k) => { if (k !== d.da && d.tops[k] + v.offsetHeight / 2 < centro) a++; });
+    if (dyC >= max) a = d.voci.length - 1;
+    else if (dyC <= min) a = 0;
+    d.a = a;
+    d.voci.forEach((v, k) => {
+      if (k === d.da) return;
+      let sposta = 0;
+      if (d.da < d.a && k > d.da && k <= d.a) sposta = -d.passo;
+      else if (d.da > d.a && k >= d.a && k < d.da) sposta = d.passo;
+      v.style.transform = sposta ? `translateY(${sposta}px)` : "";
+    });
+  }
+  function passoDrag() {
+    const d = drag;
+    if (!d) return;
+    const r = d.lista.getBoundingClientRect();
+    const soglia = 56;
+    let v = 0;
+    if (d.y < r.top + soglia) v = -Math.ceil(((r.top + soglia - d.y) / soglia) * 14);
+    else if (d.y > r.bottom - soglia) v = Math.ceil(((d.y - (r.bottom - soglia)) / soglia) * 14);
+    const c = d.cv.getBoundingClientRect();
+    if (v > 0 && c.top - v < r.top) v = 0;
+    if (v < 0 && c.bottom - v > r.bottom) v = 0;
+    if (v) d.lista.scrollTop += v;
+    aggiornaDrag();
+    d.raf = requestAnimationFrame(passoDrag);
+  }
+  function chiudiDrag(annulla) {
+    const d = drag;
+    if (!d) return;
+    drag = null;
+    cancelAnimationFrame(d.raf);
+    const a = annulla ? d.da : d.a;
+    d.cv.classList.add("assesta");
+    d.cv.style.transform = `translateY(${d.tops[a] - d.tops[d.da]}px)`;
+    setTimeout(() => {
+      const altri = d.voci.filter((v) => v !== d.cv);
+      if (a === 0) altri[0].before(d.cv);
+      else altri[a - 1].after(d.cv);
+      d.voci.forEach((v) => { v.style.transform = ""; v.classList.remove("scorre", "sposta", "assesta"); });
+      d.lista.classList.remove("in-drag");
+      const ids = idFissate();
+      if (ids !== d.ordinePrima) htmx.ajax("PUT", "/c/fissate/ordine", { target: "#convs", swap: "outerHTML", values: { ids } });
+    }, 200);
+  }
+  document.addEventListener("pointerdown", (e) => {
+    const g = e.target.closest?.(".cv .grip");
+    if (!g || drag || e.button > 0) return;
+    avviaDrag(e, g);
   });
-  document.addEventListener("drop", (e) => { if (trascinato) e.preventDefault(); });
-  document.addEventListener("dragend", () => {
-    if (!trascinato) return;
-    const cv = trascinato;
-    trascinato = null;
-    cv.classList.remove("sposta");
-    cv.draggable = false;
-    const ids = idFissate();
-    if (ids !== ordinePrima) htmx.ajax("PUT", "/c/fissate/ordine", { target: "#convs", swap: "outerHTML", values: { ids } });
-  });
+  document.addEventListener("pointermove", (e) => { if (drag && e.pointerId === drag.id) drag.y = e.clientY; });
+  document.addEventListener("pointerup", (e) => { if (drag && e.pointerId === drag.id) chiudiDrag(false); });
+  document.addEventListener("pointercancel", (e) => { if (drag && e.pointerId === drag.id) chiudiDrag(true); });
+  document.addEventListener("keydown", (e) => { if (drag && e.key === "Escape") chiudiDrag(true); }, true);
   document.getElementById("convs").parentElement.addEventListener("scroll", () => chiudiMenuConv(false), true);
 
   /* campo di scrittura */
@@ -792,7 +840,7 @@
   const slot = document.getElementById("slot");
   const carica = document.getElementById("carica");
   const titoloH = document.querySelector(".mh h2");
-  let tokenVai = 0, timerSlot = 0;
+  let tokenVai = 0, timerSlot = 0, scorriA = null;
 
   const pausa = (ms) => new Promise((risolvi) => setTimeout(risolvi, ms));
 
@@ -858,6 +906,7 @@
     requestAnimationFrame(() => { msgs.style.scrollBehavior = ""; });
     msgs.classList.remove("out");
     titoloH.classList.remove("out");
+    if (scorriA) { const m = scorriA; scorriA = null; requestAnimationFrame(() => evidenziaMessaggio(m)); }
     slot.classList.add("on");
     timerSlot = setTimeout(() => slot.classList.remove("on"), 1100);
     if (!mobile.matches) campo.focus();
@@ -871,4 +920,181 @@
     vai(a.getAttribute("href"), true);
   });
   window.addEventListener("popstate", () => vai(location.pathname, false));
+
+  let timerSaluto = 0, colpo = 0;
+  const riduci = matchMedia("(prefers-reduced-motion: reduce)");
+  function briciole(tasto, quante) {
+    const colori = ["var(--briciola)", "var(--foglia)", "var(--briciola)", "var(--acc)"];
+    for (let k = 0; k < quante; k++) {
+      const b = document.createElement("i");
+      b.className = "briciola-volo";
+      b.style.background = colori[k % colori.length];
+      tasto.append(b);
+      const ang = (Math.PI * 2 * k) / quante + Math.random() * 0.5;
+      const dist = 60 + Math.random() * 60;
+      b.animate(
+        [
+          { transform: "translate(-50%, -50%) scale(.4)", opacity: 1 },
+          { transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist - 24}px)) scale(1)`, opacity: 1, offset: 0.6 },
+          { transform: `translate(calc(-50% + ${Math.cos(ang) * dist * 1.1}px), calc(-50% + ${Math.sin(ang) * dist + 18}px)) scale(.6)`, opacity: 0 },
+        ],
+        { duration: 750 + Math.random() * 250, easing: "cubic-bezier(.2,.8,.2,1)" }
+      ).finished.then(() => b.remove());
+    }
+  }
+  const REAZIONI = [
+    { stato: "hap", durata: 1500, anima: (m, t) => m.animate(
+      [{ transform: "none" }, { transform: "translateY(0) scale(1.18,.78)", offset: 0.16 }, { transform: "translateY(-46px) scale(.9,1.16) rotate(-10deg)", offset: 0.48 }, { transform: "translateY(0) scale(1.22,.76)", offset: 0.78 }, { transform: "none" }],
+      { duration: 800, easing: "cubic-bezier(.2,.8,.2,1)" }) },
+    { stato: "chew", durata: 1500, anima: (m, t) => { briciole(t, 14); return m.animate(
+      [{ transform: "none" }, { transform: "scale(1.16,.9)" }, { transform: "scale(.92,1.08)" }, { transform: "scale(1.16,.9)" }, { transform: "scale(.92,1.08)" }, { transform: "scale(1.1,.94)" }, { transform: "none" }],
+      { duration: 1100, easing: "ease-in-out" }); } },
+    { stato: "hap", durata: 1500, anima: (m, t) => { briciole(t, 8); return m.animate(
+      [{ transform: "none" }, { transform: "rotate(-14deg) scale(1.1)", offset: 0.2 }, { transform: "rotate(360deg) scale(1.25)", offset: 0.7 }, { transform: "rotate(360deg) scale(1)" }],
+      { duration: 900, easing: "cubic-bezier(.2,.8,.2,1)" }); } },
+  ];
+  document.addEventListener("click", (e) => {
+    const tasto = e.target.closest?.("#gnam-tocca");
+    if (!tasto) return;
+    const mascotta = tasto.querySelector(".gnam");
+    const r = REAZIONI[colpo++ % REAZIONI.length];
+    mascotta.dataset.state = "rest";
+    void mascotta.offsetWidth;
+    mascotta.dataset.state = r.stato;
+    clearTimeout(timerSaluto);
+    timerSaluto = setTimeout(() => { mascotta.dataset.state = "rest"; }, r.durata);
+    const nome = document.getElementById("nome-app");
+    if (riduci.matches) return;
+    mascotta.getAnimations().forEach((a) => a.cancel());
+    r.anima(mascotta, tasto);
+    nome.getAnimations().forEach((a) => a.cancel());
+    nome.animate(
+      [{ transform: "none" }, { transform: "translateY(-7px) rotate(-5deg) scale(1.2)", offset: 0.3 }, { transform: "translateY(0) rotate(3deg) scale(.96)", offset: 0.65 }, { transform: "none" }],
+      { duration: 520, easing: "cubic-bezier(.2,.8,.2,1)" });
+  });
+  const ovCerca = document.getElementById("ov-cerca");
+  const qCerca = document.getElementById("q-cerca");
+  const corpoCerca = document.getElementById("cerca-risultati");
+  const sfondoCerca = [document.getElementById("menu"), document.querySelector(".main")];
+  let timerCerca = 0, abortCerca = null, tokenCerca = 0, fuocoPrima = null, selCerca = 0, inertPrima = [];
+
+  function evidenziaMessaggio(mid) {
+    const el = msgs.querySelector(`[data-mid="${CSS.escape(mid)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: riduci.matches ? "auto" : "smooth" });
+    el.classList.remove("trovato");
+    void el.offsetWidth;
+    el.classList.add("trovato");
+    setTimeout(() => el.classList.remove("trovato"), 2200);
+  }
+  function suggerimentoCerca() {
+    corpoCerca.classList.remove("carico");
+    corpoCerca.innerHTML = '<div class="vuoto-ricerca"><span class="slot-m"></span><p>Scrivi almeno 2 lettere.</p><p class="sub">Cerco nei titoli e nei messaggi, anche nel cestino.</p></div>';
+    corpoCerca.querySelector(".slot-m").replaceWith(mascotte("rest", "md"));
+    qCerca.setAttribute("aria-expanded", "false");
+  }
+  function risultatiCerca() { return [...corpoCerca.querySelectorAll(".res")]; }
+  function selezionaCerca(i) {
+    const lista = risultatiCerca();
+    if (!lista.length) return;
+    selCerca = (i + lista.length) % lista.length;
+    lista.forEach((li, k) => {
+      li.classList.toggle("sel", k === selCerca);
+      li.setAttribute("aria-selected", String(k === selCerca));
+    });
+    corpoCerca.querySelectorAll(".pv").forEach((p) => { p.hidden = p.dataset.per !== lista[selCerca].dataset.id; });
+    lista[selCerca].scrollIntoView({ block: "nearest" });
+  }
+  async function eseguiCerca() {
+    const q = qCerca.value.trim();
+    clearTimeout(timerCerca);
+    if (q.length < 2) { abortCerca?.abort(); tokenCerca++; suggerimentoCerca(); return; }
+    abortCerca?.abort();
+    abortCerca = new AbortController();
+    const mio = ++tokenCerca;
+    corpoCerca.classList.add("carico");
+    try {
+      const r = await fetch("/cerca?q=" + encodeURIComponent(q), { signal: abortCerca.signal, headers: { Accept: "text/html" } });
+      if (!r.ok) throw new Error(`Risposta ${r.status}`);
+      const html = await r.text();
+      if (mio !== tokenCerca) return;
+      corpoCerca.innerHTML = html;
+      corpoCerca.classList.remove("carico");
+      qCerca.setAttribute("aria-expanded", String(risultatiCerca().length > 0));
+      selezionaCerca(0);
+    } catch (e) {
+      if (e.name === "AbortError" || mio !== tokenCerca) return;
+      corpoCerca.classList.remove("carico");
+      corpoCerca.innerHTML = '<div class="vuoto-ricerca"><p>Non riesco a cercare adesso.</p><button type="button" class="rip" data-azione="riprova-cerca">Riprova</button></div>';
+    }
+  }
+  function apriCerca() {
+    if (!ovCerca.hidden) return;
+    chiudiMenuConv(false);
+    apriMenu(false);
+    fuocoPrima = document.activeElement;
+    ovCerca.hidden = false;
+    requestAnimationFrame(() => ovCerca.classList.add("on"));
+    inertPrima = sfondoCerca.map((n) => n.inert);
+    sfondoCerca.forEach((n) => { n.inert = true; });
+    qCerca.value = "";
+    suggerimentoCerca();
+    qCerca.focus();
+  }
+  function chiudiCerca(ridaiFuoco = true) {
+    if (ovCerca.hidden) return;
+    clearTimeout(timerCerca);
+    abortCerca?.abort();
+    tokenCerca++;
+    ovCerca.classList.remove("on");
+    ovCerca.hidden = true;
+    sfondoCerca.forEach((n, k) => { n.inert = inertPrima[k] ?? false; });
+    if (ridaiFuoco && fuocoPrima?.isConnected) fuocoPrima.focus();
+  }
+  async function apriRisultato(li) {
+    const id = li.dataset.id, mid = li.dataset.mid || "";
+    if (li.dataset.cestino === "si") await htmx.ajax("POST", `/c/${id}/ripristina`, { target: "#convs", swap: "outerHTML" });
+    chiudiCerca(false);
+    scorriA = mid || null;
+    if (id === (app.dataset.conv || "")) {
+      if (scorriA) { const m = scorriA; scorriA = null; evidenziaMessaggio(m); }
+      return;
+    }
+    vai(`/c/${id}`, true);
+  }
+  document.getElementById("apri-cerca").addEventListener("click", apriCerca);
+  document.getElementById("chiudi-cerca").addEventListener("click", () => chiudiCerca());
+  ovCerca.addEventListener("mousedown", (e) => { if (e.target === ovCerca) chiudiCerca(); });
+  qCerca.addEventListener("input", () => { clearTimeout(timerCerca); timerCerca = setTimeout(eseguiCerca, 250); });
+  qCerca.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); selezionaCerca(selCerca + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); selezionaCerca(selCerca - 1); }
+    else if (e.key === "Enter" && !e.isComposing) {
+      e.preventDefault();
+      const li = risultatiCerca()[selCerca];
+      if (li) apriRisultato(li);
+    }
+  });
+  ovCerca.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); chiudiCerca(); } });
+  corpoCerca.addEventListener("mouseover", (e) => {
+    const li = e.target.closest(".res");
+    if (li) { const k = risultatiCerca().indexOf(li); if (k !== selCerca) selezionaCerca(k); }
+  });
+  corpoCerca.addEventListener("click", async (e) => {
+    const rip = e.target.closest('[data-azione="ripristina-ricerca"]');
+    if (rip) {
+      await htmx.ajax("POST", `/c/${rip.dataset.id}/ripristina`, { target: "#convs", swap: "outerHTML" });
+      eseguiCerca();
+      return;
+    }
+    if (e.target.closest('[data-azione="riprova-cerca"]')) { eseguiCerca(); return; }
+    const li = e.target.closest(".res");
+    if (li) apriRisultato(li);
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (ovCerca.hidden) apriCerca(); else chiudiCerca();
+    }
+  });
 })();

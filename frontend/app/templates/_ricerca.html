@@ -1,0 +1,29 @@
+{% from "_mascotte.html" import mascotte %}
+{% if risultati %}
+<ul class="rl" role="listbox" aria-label="Risultati">
+{% for r in risultati %}
+  <li class="res{% if r.eliminata_il %} cest{% endif %}" role="option" aria-selected="false" data-id="{{ r.id }}" data-cestino="{{ 'si' if r.eliminata_il else 'no' }}"{% if r.corrispondenze %} data-mid="{{ r.corrispondenze[0].id }}"{% endif %}>
+    <div class="rt"><span class="tt">{{ r.titolo | evidenzia(q) if r.titolo else "Nuova conversazione" }}</span>{% if r.eliminata_il %}<span class="tag">Nel cestino</span>{% endif %}</div>
+    {% if r.corrispondenze %}<div class="rs">{{ r.corrispondenze[0].contenuto | frammento(q) }}</div>{% endif %}
+    <div class="rd">{{ r.aggiornata_il | quando }}</div>
+  </li>
+{% endfor %}
+</ul>
+<div class="pvs">
+{% for r in risultati %}
+  <section class="pv" data-per="{{ r.id }}" hidden>
+    <b>{{ r.titolo | evidenzia(q) if r.titolo else "Nuova conversazione" }}</b>
+    {% if r.eliminata_il %}
+    <p class="nota-cest">Questa conversazione è nel cestino. <button type="button" class="rip" data-azione="ripristina-ricerca" data-id="{{ r.id }}">Ripristina</button></p>
+    {% endif %}
+    {% for c in r.corrispondenze %}
+    <p class="msg {{ 'm-u' if c.ruolo == 'utente' else 'm-a' }}"><span class="chi">{{ "Tu" if c.ruolo == "utente" else "Gnam" }}</span>{{ c.contenuto | frammento(q, 90, 200) }}</p>
+    {% else %}
+    <p class="msg">La parola compare nel titolo della conversazione.</p>
+    {% endfor %}
+  </section>
+{% endfor %}
+</div>
+{% else %}
+<div class="vuoto-ricerca" data-vuoto="nessuno">{{ mascotte("hmm", "md") }}<p>Gnam non ha trovato nulla per <b>{{ q }}</b>.</p><p class="sub">Prova con un'altra parola.</p></div>
+{% endif %}

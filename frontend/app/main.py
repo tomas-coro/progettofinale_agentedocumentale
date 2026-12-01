@@ -27,6 +27,8 @@ templates.env.filters["url_sicuro"] = formati.url_sicuro
 templates.env.filters["note"] = formati.note
 templates.env.filters["verdetto"] = formati.verdetto
 templates.env.filters["nome_allergene"] = formati.nome_allergene
+templates.env.filters["evidenzia"] = formati.evidenzia
+templates.env.filters["frammento"] = formati.frammento
 
 ESEMPI = [
     "Sono allergico alla frutta a guscio: quale biscotto posso comprare?",
@@ -104,6 +106,14 @@ async def render_schede(request: Request, corpo: Annotated[dict, Body()]):
     if not isinstance(allergeni, list) or not all(isinstance(a, str) for a in allergeni):
         raise HTTPException(status_code=422, detail="allergeni_utente deve essere un elenco di stringhe.")
     return pagina(request, "_schede.html", schede=corpo_con_elenco(corpo, "schede"), allergeni_utente=allergeni)
+
+
+@app.get("/cerca", response_class=HTMLResponse)
+async def cerca(request: Request, q: str = ""):
+    testo = q.strip()
+    if len(testo) < 2:
+        return HTMLResponse("", status_code=204)
+    return pagina(request, "_ricerca.html", q=testo, risultati=await backend.cerca(testo))
 
 
 @app.get("/sidebar", response_class=HTMLResponse)
