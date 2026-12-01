@@ -457,9 +457,37 @@
     const testo = campo.value.trim();
     if (testo && !inCorso) invia(testo);
   });
+  const principale = document.getElementById("principale");
+  const SEGNAPOSTO_LUNGO = campo.placeholder;
+  function adattaSegnaposto() { campo.placeholder = mobile.matches ? "Scrivi una domanda" : SEGNAPOSTO_LUNGO; }
+  adattaSegnaposto();
+  mobile.addEventListener("change", adattaSegnaposto);
+  const listaIdee = document.getElementById("idee-lista");
+  let giroIdee = 0;
+  function mostraIdee() {
+    if (!listaIdee) return;
+    const tutte = [...listaIdee.querySelectorAll(".idea")];
+    const n = tutte.length;
+    tutte.forEach((el, i) => {
+      const pos = (i - giroIdee + n) % n;
+      el.hidden = pos >= 6;
+      el.dataset.pos = pos;
+      el.style.order = pos;
+      el.style.animation = "none";
+      void el.offsetWidth;
+      el.style.animation = "";
+    });
+  }
+  mostraIdee();
+  const saluto = document.getElementById("saluto");
+  if (saluto) {
+    const ora = new Date().getHours();
+    saluto.textContent = ora >= 5 && ora < 12 ? "Buongiorno!" : ora >= 12 && ora < 18 ? "Buon pomeriggio!" : ora >= 18 && ora < 22 ? "Buonasera!" : "Buonanotte!";
+  }
   document.addEventListener("click", (e) => {
-    const es = e.target.closest(".esempio");
-    if (es && !inCorso) invia(es.dataset.testo);
+    const idea = e.target.closest(".idea");
+    if (idea && !inCorso) { campo.value = idea.dataset.testo; adattaCampo(); campo.focus(); return; }
+    if (e.target.closest("#altre-idee")) { giroIdee = (giroIdee + 3) % listaIdee.children.length; mostraIdee(); }
   });
 
   /* scorrimento */
@@ -648,7 +676,14 @@
     campo.value = "";
     adattaCampo();
     const vuoto = document.getElementById("vuoto");
-    if (vuoto) vuoto.remove();
+    const compPrima = form.getBoundingClientRect().top;
+    if (vuoto) {
+      vuoto.remove();
+      document.getElementById("idee")?.remove();
+      principale.removeAttribute("data-vuoto");
+      const scarto = compPrima - form.getBoundingClientRect().top;
+      if (scarto && !riduci.matches && form.animate) form.animate([{ transform: `translateY(${scarto}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
 
     const utente = nodo('<div class="u fermo"></div>');
     utente.textContent = testo;
@@ -990,7 +1025,7 @@
   function suggerimentoCerca() {
     corpoCerca.classList.remove("carico");
     corpoCerca.innerHTML = '<div class="vuoto-ricerca"><span class="slot-m"></span><p>Scrivi almeno 2 lettere.</p><p class="sub">Cerco nei titoli e nei messaggi, anche nel cestino.</p></div>';
-    corpoCerca.querySelector(".slot-m").replaceWith(mascotte("rest", "md"));
+    corpoCerca.querySelector(".slot-m").outerHTML = mascotte("rest", "md");
     qCerca.setAttribute("aria-expanded", "false");
   }
   function risultatiCerca() { return [...corpoCerca.querySelectorAll(".res")]; }

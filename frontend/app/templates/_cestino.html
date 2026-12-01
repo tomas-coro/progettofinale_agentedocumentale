@@ -14,7 +14,7 @@
 {% for c in voci %}
   <li class="cest-voce" data-id="{{ c.id }}">
     <label class="cest-sel"><input type="checkbox" class="cest-check" aria-label="Seleziona {{ c.titolo or 'conversazione' }}"></label>
-    <span class="t">{{ c.titolo or "Nuova conversazione" }}</span>
+    <span class="t">{{ c.titolo or "Nuova chat" }}</span>
     <span class="cest-meta" title="Eliminata {{ c.eliminata_il | quando }}">{{ c.scade_il | scadenza }}</span>
     <div class="cest-azioni">
       <button type="button" class="cest-ic" hx-post="/c/{{ c.id }}/ripristina" hx-target="#convs" hx-swap="outerHTML" title="Ripristina" aria-label="Ripristina {{ c.titolo or 'conversazione' }}">{{ icona('ripristina') }}</button>

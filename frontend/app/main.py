@@ -31,10 +31,18 @@ templates.env.filters["evidenzia"] = formati.evidenzia
 templates.env.filters["frammento"] = formati.frammento
 
 ESEMPI = [
-    "Sono allergico alla frutta a guscio: quale biscotto posso comprare?",
-    "Quanto zucchero è bene mangiare al giorno?",
-    "Confronta lo yogurt bianco con quello alla frutta.",
+    {"tipo": "allergeni", "titolo": "Biscotti per celiaci", "domanda": "Sono celiaco: quali biscotti posso comprare?"},
+    {"tipo": "linee", "titolo": "Quanto zucchero al giorno?", "domanda": "Quanto zucchero è bene mangiare al giorno?"},
+    {"tipo": "confronto", "titolo": "Yogurt Bianco o alla Fragola", "domanda": "Confronta Yogurt Bianco e Yogurt alla Fragola."},
+    {"tipo": "allergeni", "titolo": "Arachidi nel Muesli?", "domanda": "Ci sono tracce di arachidi nei Cereali Muesli Frutta Secca?"},
+    {"tipo": "nutri", "titolo": "Il cereale con il voto migliore", "domanda": "Quale cereale ha il Nutri-Score migliore?"},
+    {"tipo": "linee", "titolo": "Succo di Pesca: è frutta?", "domanda": "Il Succo di Pesca conta come una porzione di frutta?"},
+    {"tipo": "confronto", "titolo": "Frollini Dorati o Leggeri", "domanda": "Confronta Frollini Dorati e Frollini Leggeri."},
+    {"tipo": "allergeni", "titolo": "Cereali senza frutta a guscio", "domanda": "Quali cereali non hanno tracce di frutta a guscio?"},
+    {"tipo": "linee", "titolo": "Quanta acqua bere ogni giorno?", "domanda": "Quanta acqua devo bere ogni giorno?"},
 ]
+ETICHETTE_IDEE = {"allergeni": "Allergeni", "linee": "Linee guida", "confronto": "Confronto", "nutri": "Nutri-Score"}
+templates.env.globals["ETICHETTE_IDEE"] = ETICHETTE_IDEE
 
 
 def pagina(request: Request, nome: str, **contesto) -> HTMLResponse:

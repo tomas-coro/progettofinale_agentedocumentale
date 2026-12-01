@@ -4,7 +4,7 @@
     <div class="row">
       {% if c.fissata_il %}<span class="grip" aria-hidden="true" title="Trascina per riordinare">{{ icona('grip') }}</span>{% endif %}
       <a class="tx" href="/c/{{ c.id }}">
-        <span class="t">{{ c.titolo or "Nuova conversazione" }}</span>
+        <span class="t">{{ c.titolo or "Nuova chat" }}</span>
         <span class="d">{{ c.aggiornata_il | quando }}</span>
       </a>
       {% if c.fissata_il %}<span class="pin" role="img" aria-label="Fissata">{{ icona('puntina') }}</span>{% endif %}

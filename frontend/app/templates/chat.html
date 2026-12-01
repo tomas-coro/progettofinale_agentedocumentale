@@ -6,11 +6,11 @@
 <div class="app" id="app" data-drawer="closed" data-conv="{{ corrente.id if corrente else '' }}">
   <aside class="side" id="menu" aria-label="Menu delle conversazioni">
     <div class="side-top">
-      <a class="brand" href="/" aria-label="Gnam!, nuova conversazione"><i><img src="/static/logo-gnam.png" alt="" width="40" height="32"></i><span class="nome-app" id="nome-app">Gnam!</span></a>
-      <div class="azioni-top">
-        <a class="newbtn" href="/">{{ icona('plus') }}Nuova conversazione</a>
+      <div class="brand-riga">
+        <a class="brand" href="/" aria-label="Gnam!, nuova chat"><i class="logo" aria-hidden="true"></i><span class="nome-app" id="nome-app">Gnam!</span></a>
         <button class="lente" type="button" id="apri-cerca" aria-label="Cerca nelle conversazioni (Ctrl K)" aria-haspopup="dialog" title="Cerca (Ctrl K)">{{ icona('lente') }}</button>
       </div>
+      <a class="nuova-chat" href="/"{% if not corrente %} aria-current="page"{% endif %}>{{ icona('nuova') }}Nuova chat</a>
     </div>
     {% with corrente_id = corrente.id if corrente else None %}{% include "_elenco.html" %}{% endwith %}
     <button class="cest-apri vista-elenco" type="button" id="apri-cestino" aria-label="Apri il cestino, {{ n_cestino }} conversazioni">{{ icona('cestino') }}Cestino<span class="n" id="n-cestino">{{ n_cestino }}</span></button>
@@ -48,12 +48,12 @@
     <button type="button" role="menuitem" data-voce="elimina" class="pericolo">{{ icona('cestino') }}<span class="et">Elimina</span><kbd>Canc</kbd></button>
   </div>
 
-  <main class="main">
+  <main class="main" id="principale"{% if not messaggi %} data-vuoto{% endif %}>
     <header class="mh">
       <button class="ic burger" type="button" id="apri-menu" aria-label="Apri il menu" aria-controls="menu">{{ icona('menu') }}</button>
-      <h2>{{ corrente.titolo if corrente and corrente.titolo else "Nuova conversazione" }}</h2>
+      <h2>{{ corrente.titolo if corrente and corrente.titolo else "Nuova chat" }}</h2>
       <span class="slot" id="slot">{{ mascotte("hap", "md") }}</span>
-      <a class="ic plus" href="/" aria-label="Nuova conversazione">{{ icona('plus') }}</a>
+      <a class="ic plus" href="/" aria-label="Nuova chat">{{ icona('nuova') }}</a>
     </header>
     <div class="carica" id="carica" hidden role="status">{{ mascotte("chew", "md") }}<span>Gnam rilegge la chat</span></div>
 
@@ -62,21 +62,26 @@
       {% if not messaggi %}
       <div class="empty" id="vuoto">
         <button type="button" class="gnam-tocca" id="gnam-tocca" aria-label="Saluta Gnam">{{ mascotte("rest", "xl") }}</button>
+        <span class="saluto" id="saluto">Ciao!</span>
         <b>Cosa vuoi sapere sulla spesa?</b>
-        <p>Chiedimi di prodotti, allergeni e linee guida sull'alimentazione.</p>
-        <div class="esempi">
-          {% for e in esempi %}<button type="button" class="esempio" data-testo="{{ e }}">{{ e }}</button>{% endfor %}
-        </div>
       </div>
       {% endif %}
     </div>
 
     <form class="comp" id="comp" autocomplete="off">
       <div class="box">
-        <textarea id="testo" name="messaggio" rows="1" maxlength="4000" placeholder="Scrivi una domanda" aria-label="Messaggio" required></textarea>
-        <button class="send" type="submit" id="invia">Invia{{ icona('invia') }}</button>
+        <textarea id="testo" name="messaggio" rows="1" maxlength="4000" placeholder="Scrivi una domanda su prodotti, allergeni, linee guida" aria-label="Messaggio" required></textarea>
+        <button class="send" type="submit" id="invia" aria-label="Invia">{{ icona('invia_su') }}</button>
       </div>
     </form>
+    {% if not messaggi %}
+    <section class="idee" id="idee" aria-label="Idee per iniziare">
+      <div class="idee-lista" id="idee-lista">
+        {% for e in esempi %}<button type="button" class="idea" data-tipo="{{ e.tipo }}" data-testo="{{ e.domanda }}"><span class="ico">{{ icona(e.tipo) }}</span><small>{{ ETICHETTE_IDEE[e.tipo] }}</small><span class="tt">{{ e.titolo }}</span></button>{% endfor %}
+      </div>
+      <button class="altre" type="button" id="altre-idee">{{ icona('rinfresca') }}Altre idee</button>
+    </section>
+    {% endif %}
   </main>
 </div>
 {% endblock %}
