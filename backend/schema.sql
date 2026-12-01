@@ -8,6 +8,11 @@ CREATE TABLE IF NOT EXISTS conversazioni (
 );
 
 ALTER TABLE conversazioni ADD COLUMN IF NOT EXISTS allergeni_utente jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE conversazioni ADD COLUMN IF NOT EXISTS eliminata_il timestamptz;
+ALTER TABLE conversazioni ADD COLUMN IF NOT EXISTS fissata_il timestamptz;
+ALTER TABLE conversazioni ADD COLUMN IF NOT EXISTS posizione_fissata integer;
+UPDATE conversazioni SET posizione_fissata = 0 WHERE fissata_il IS NOT NULL AND posizione_fissata IS NULL;
+CREATE INDEX IF NOT EXISTS conversazioni_eliminata_idx ON conversazioni (eliminata_il);
 
 CREATE TABLE IF NOT EXISTS messaggi (
     id uuid PRIMARY KEY,

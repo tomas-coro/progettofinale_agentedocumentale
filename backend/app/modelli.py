@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .config import MESSAGGIO_MAX_CARATTERI
 
@@ -11,6 +11,21 @@ class ConversazioneRiga(BaseModel):
     id: uuid.UUID
     titolo: str
     aggiornata_il: datetime
+    fissata_il: datetime | None = None
+    posizione_fissata: int | None = None
+
+
+class ConversazioneCestino(ConversazioneRiga):
+    eliminata_il: datetime
+    scade_il: datetime
+
+
+class OrdineFissate(BaseModel):
+    ids: list[uuid.UUID] = Field(max_length=50)
+
+
+class ElencoId(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
 
 
 class Messaggio(BaseModel):
@@ -34,5 +49,12 @@ class NuovoMessaggio(BaseModel):
     messaggio: str = Field(min_length=1, max_length=MESSAGGIO_MAX_CARATTERI)
 
 
-class Rinomina(BaseModel):
-    titolo: str = Field(min_length=1, max_length=120)
+class Modifica(BaseModel):
+    titolo: str | None = Field(default=None, min_length=1, max_length=120)
+    fissata: bool | None = None
+
+    @model_validator(mode="after")
+    def almeno_un_campo(self):
+        if self.titolo is None and self.fissata is None:
+            raise ValueError("Indica almeno uno tra titolo e fissata")
+        return self

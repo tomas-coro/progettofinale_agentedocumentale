@@ -28,10 +28,198 @@ def test_crud_conversazioni(client):
     assert client.get(f"/api/chat/{conv_id}").status_code == 404
 
 
+def test_elimina_sposta_nel_cestino_e_nasconde_dall_elenco(client):
+    conv_id = client.post("/api/chat").json()["id"]
+    assert client.delete(f"/api/chat/{conv_id}").status_code == 204
+    assert client.get("/api/chat").json() == []
+    voci = client.get("/api/chat/cestino").json()
+    assert [v["id"] for v in voci] == [conv_id]
+    assert voci[0]["scade_il"] > voci[0]["eliminata_il"]
+
+
+def test_conversazione_nel_cestino_non_si_apre_ne_si_usa(client):
+    conv_id = client.post("/api/chat").json()["id"]
+    client.delete(f"/api/chat/{conv_id}")
+    assert client.get(f"/api/chat/{conv_id}").status_code == 404
+    assert client.patch(f"/api/chat/{conv_id}", json={"titolo": "x"}).status_code == 404
+    assert client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "ciao"}).status_code == 404
+    assert client.delete(f"/api/chat/{conv_id}").status_code == 404
+
+
+def test_ripristina_riporta_la_conversazione_in_elenco_con_i_messaggi(client, agente_finto):
+    _, risposta = agente_finto
+    risposta["eventi"] = eventi_ok()
+    conv_id = client.post("/api/chat").json()["id"]
+    client.post(f"/api/chat/{conv_id}/messaggi", json={"messaggio": "ciao"})
+    client.delete(f"/api/chat/{conv_id}")
+    r = client.post(f"/api/chat/{conv_id}/ripristina")
+    assert r.status_code == 200 and r.json()["id"] == conv_id
+    assert [c["id"] for c in client.get("/api/chat").json()] == [conv_id]
+    assert client.get("/api/chat/cestino").json() == []
+    assert len(client.get(f"/api/chat/{conv_id}").json()["messaggi"]) == 2
+
+
+def test_ripristina_e_definitiva_solo_per_conversazioni_nel_cestino(client):
+    conv_id = client.post("/api/chat").json()["id"]
+    assert client.post(f"/api/chat/{conv_id}/ripristina").status_code == 404
+    assert client.delete(f"/api/chat/{conv_id}/definitiva").status_code == 404
+    assert client.get(f"/api/chat/{conv_id}").status_code == 200
+
+
+def test_elimina_definitiva_cancella_per_sempre(client):
+    conv_id = client.post("/api/chat").json()["id"]
+    client.delete(f"/api/chat/{conv_id}")
+    assert client.delete(f"/api/chat/{conv_id}/definitiva").status_code == 204
+    assert client.get("/api/chat/cestino").json() == []
+    assert client.post(f"/api/chat/{conv_id}/ripristina").status_code == 404
+
+
+def test_dopo_trenta_giorni_il_cestino_si_svuota_da_solo(client):
+    from datetime import timedelta
+    from app.repository import GIORNI_CESTINO
+    vecchia = client.post("/api/chat").json()["id"]
+    recente = client.post("/api/chat").json()["id"]
+    client.delete(f"/api/chat/{vecchia}")
+    client.delete(f"/api/chat/{recente}")
+    repo = client.app.state.repo
+    per_id = {str(i): c for i, c in repo.conversazioni.items()}
+    per_id[vecchia]["eliminata_il"] -= timedelta(days=GIORNI_CESTINO, minutes=1)
+    per_id[recente]["eliminata_il"] -= timedelta(days=GIORNI_CESTINO - 1)
+    assert [v["id"] for v in client.get("/api/chat/cestino").json()] == [recente]
+    assert client.post(f"/api/chat/{vecchia}/ripristina").status_code == 404
+
+
+def test_fissa_e_togli_dai_fissati(client):
+    conv_id = client.post("/api/chat").json()["id"]
+    assert client.get("/api/chat").json()[0]["fissata_il"] is None
+    r = client.patch(f"/api/chat/{conv_id}", json={"fissata": True})
+    assert r.status_code == 200 and r.json()["fissata_il"] is not None
+    assert client.get("/api/chat").json()[0]["fissata_il"] is not None
+    assert client.patch(f"/api/chat/{conv_id}", json={"fissata": False}).json()["fissata_il"] is None
+
+
+def test_fissare_due_volte_non_cambia_la_data(client):
+    conv_id = client.post("/api/chat").json()["id"]
+    prima = client.patch(f"/api/chat/{conv_id}", json={"fissata": True}).json()["fissata_il"]
+    assert client.patch(f"/api/chat/{conv_id}", json={"fissata": True}).json()["fissata_il"] == prima
+
+
+def test_patch_puo_cambiare_titolo_e_fissata_insieme(client):
+    conv_id = client.post("/api/chat").json()["id"]
+    r = client.patch(f"/api/chat/{conv_id}", json={"titolo": " Spesa ", "fissata": True}).json()
+    assert r["titolo"] == "Spesa" and r["fissata_il"] is not None
+
+
+def test_patch_senza_campi_o_con_titolo_solo_spazi_e_rifiutato(client):
+    conv_id = client.post("/api/chat").json()["id"]
+    assert client.patch(f"/api/chat/{conv_id}", json={}).status_code == 422
+    assert client.patch(f"/api/chat/{conv_id}", json={"titolo": "   "}).status_code == 422
+
+
+def test_fissata_resta_dopo_cestino_e_ripristino(client):
+    conv_id = client.post("/api/chat").json()["id"]
+    client.patch(f"/api/chat/{conv_id}", json={"fissata": True})
+    client.delete(f"/api/chat/{conv_id}")
+    assert client.patch(f"/api/chat/{conv_id}", json={"fissata": False}).status_code == 404
+    assert client.post(f"/api/chat/{conv_id}/ripristina").json()["fissata_il"] is not None
+
+
+def crea_fissate(client, n):
+    ids = []
+    for _ in range(n):
+        conv_id = client.post("/api/chat").json()["id"]
+        assert client.patch(f"/api/chat/{conv_id}", json={"fissata": True}).status_code == 200
+        ids.append(conv_id)
+    return ids
+
+
+def fissate_in_ordine(client):
+    righe = [c for c in client.get("/api/chat").json() if c["fissata_il"]]
+    return [c["id"] for c in sorted(righe, key=lambda c: c["posizione_fissata"])]
+
+
+def test_la_nuova_fissata_va_in_cima(client):
+    a, b, c = crea_fissate(client, 3)
+    assert fissate_in_ordine(client) == [c, b, a]
+
+
+def test_limite_di_dieci_fissate(client):
+    ids = crea_fissate(client, 10)
+    undicesima = client.post("/api/chat").json()["id"]
+    r = client.patch(f"/api/chat/{undicesima}", json={"fissata": True})
+    assert r.status_code == 409 and "10" in r.json()["detail"]
+    assert len(fissate_in_ordine(client)) == 10
+    client.patch(f"/api/chat/{ids[0]}", json={"fissata": False})
+    assert client.patch(f"/api/chat/{undicesima}", json={"fissata": True}).status_code == 200
+
+
+def test_rifissare_una_gia_fissata_con_limite_pieno_non_da_errore(client):
+    ids = crea_fissate(client, 10)
+    assert client.patch(f"/api/chat/{ids[3]}", json={"fissata": True}).status_code == 200
+
+
+def test_riordina_fissate(client):
+    a, b, c = crea_fissate(client, 3)
+    assert client.put("/api/chat/fissate/ordine", json={"ids": [a, c, b]}).status_code == 204
+    assert fissate_in_ordine(client) == [a, c, b]
+
+
+def test_riordino_con_elenco_sbagliato_e_rifiutato(client):
+    a, b, c = crea_fissate(client, 3)
+    for ids in ([a, b], [a, b, c, c], [a, b, uuid.uuid4().hex]):
+        assert client.put("/api/chat/fissate/ordine", json={"ids": ids}).status_code in (409, 422)
+    assert fissate_in_ordine(client) == [c, b, a]
+
+
+def test_una_fissata_eliminata_non_conta_nel_limite_ne_nell_ordine(client):
+    ids = crea_fissate(client, 10)
+    client.delete(f"/api/chat/{ids[0]}")
+    assert len(fissate_in_ordine(client)) == 9
+    nuova = client.post("/api/chat").json()["id"]
+    assert client.patch(f"/api/chat/{nuova}", json={"fissata": True}).status_code == 200
+    assert client.put("/api/chat/fissate/ordine", json={"ids": fissate_in_ordine(client)}).status_code == 204
+
+
+def test_ripristino_con_limite_pieno_torna_non_fissata(client):
+    ids = crea_fissate(client, 10)
+    client.delete(f"/api/chat/{ids[0]}")
+    nuova = client.post("/api/chat").json()["id"]
+    client.patch(f"/api/chat/{nuova}", json={"fissata": True})
+    r = client.post(f"/api/chat/{ids[0]}/ripristina").json()
+    assert r["fissata_il"] is None and r["posizione_fissata"] is None
+    assert len(fissate_in_ordine(client)) == 10
+
+
+def test_ripristino_con_posto_libero_torna_fissata_in_cima(client):
+    a, b = crea_fissate(client, 2)
+    client.delete(f"/api/chat/{a}")
+    client.post(f"/api/chat/{a}/ripristina")
+    assert fissate_in_ordine(client) == [a, b]
+
+
+def test_ripristina_e_elimina_molte_insieme(client):
+    ids = [client.post("/api/chat").json()["id"] for _ in range(4)]
+    for i in ids:
+        client.delete(f"/api/chat/{i}")
+    assert client.post("/api/chat/cestino/ripristina", json={"ids": ids[:2]}).json() == {"eseguite": 2}
+    assert sorted(c["id"] for c in client.get("/api/chat").json()) == sorted(ids[:2])
+    assert client.post("/api/chat/cestino/elimina", json={"ids": ids[2:] + [ids[0]]}).json() == {"eseguite": 2}
+    assert client.get("/api/chat/cestino").json() == []
+    assert len(client.get("/api/chat").json()) == 2
+
+
+def test_azioni_di_gruppo_rifiutano_elenco_vuoto(client):
+    assert client.post("/api/chat/cestino/ripristina", json={"ids": []}).status_code == 422
+    assert client.post("/api/chat/cestino/elimina", json={"ids": []}).status_code == 422
+
+
 def test_conversazione_inesistente_da_404(client):
     falso = uuid.uuid4()
     assert client.get(f"/api/chat/{falso}").status_code == 404
     assert client.delete(f"/api/chat/{falso}").status_code == 404
+    assert client.patch(f"/api/chat/{falso}", json={"fissata": True}).status_code == 404
+    assert client.post(f"/api/chat/{falso}/ripristina").status_code == 404
+    assert client.delete(f"/api/chat/{falso}/definitiva").status_code == 404
     assert client.post(f"/api/chat/{falso}/messaggi", json={"messaggio": "ciao"}).status_code == 404
 
 

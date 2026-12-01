@@ -2,6 +2,7 @@ import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -9,8 +10,8 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import Response, StreamingResponse
 
 from . import agente, config
-from .modelli import Conversazione, ConversazioneRiga, NuovoMessaggio, Rinomina
-from .repository import Repository, RepositoryPostgres
+from .modelli import Conversazione, ConversazioneCestino, ConversazioneRiga, ElencoId, Modifica, NuovoMessaggio, OrdineFissate
+from .repository import GIORNI_CESTINO, LIMITE_FISSATE, LimiteFissate, OrdineNonValido, Repository, RepositoryPostgres
 
 SCHEMA = Path(__file__).resolve().parent.parent / "schema.sql"
 
@@ -54,15 +55,51 @@ async def elenco(r: Repository = Depends(repo)):
     return await r.elenco()
 
 
+@app.get("/api/chat/cestino", response_model=list[ConversazioneCestino])
+async def cestino(r: Repository = Depends(repo)):
+    return [
+        {**c, "scade_il": c["eliminata_il"] + timedelta(days=GIORNI_CESTINO)}
+        for c in await r.cestino()
+    ]
+
+
+@app.put("/api/chat/fissate/ordine", status_code=204)
+async def riordina_fissate(corpo: OrdineFissate, r: Repository = Depends(repo)):
+    try:
+        await r.riordina_fissate(corpo.ids)
+    except OrdineNonValido:
+        raise HTTPException(409, "L'elenco non coincide con le conversazioni fissate")
+    return Response(status_code=204)
+
+
+@app.post("/api/chat/cestino/ripristina")
+async def ripristina_molte(corpo: ElencoId, r: Repository = Depends(repo)):
+    return {"eseguite": sum([await r.ripristina(i) for i in dict.fromkeys(corpo.ids)])}
+
+
+@app.post("/api/chat/cestino/elimina")
+async def elimina_molte(corpo: ElencoId, r: Repository = Depends(repo)):
+    return {"eseguite": sum([await r.elimina_definitiva(i) for i in dict.fromkeys(corpo.ids)])}
+
+
 @app.get("/api/chat/{conv_id}", response_model=Conversazione)
 async def leggi(conv_id: uuid.UUID, r: Repository = Depends(repo)):
     return await conversazione_o_404(r, conv_id)
 
 
 @app.patch("/api/chat/{conv_id}", response_model=ConversazioneRiga)
-async def rinomina(conv_id: uuid.UUID, corpo: Rinomina, r: Repository = Depends(repo)):
-    if not await r.rinomina(conv_id, corpo.titolo.strip()):
-        raise HTTPException(404, "Conversazione non trovata")
+async def modifica(conv_id: uuid.UUID, corpo: Modifica, r: Repository = Depends(repo)):
+    await conversazione_o_404(r, conv_id)
+    if corpo.titolo is not None:
+        titolo = corpo.titolo.strip()
+        if not titolo:
+            raise HTTPException(422, "Il titolo non può essere vuoto")
+        await r.rinomina(conv_id, titolo)
+    if corpo.fissata is not None:
+        try:
+            await r.imposta_fissata(conv_id, corpo.fissata)
+        except LimiteFissate:
+            raise HTTPException(409, f"Puoi fissare al massimo {LIMITE_FISSATE} conversazioni")
     return await conversazione_o_404(r, conv_id)
 
 
@@ -70,6 +107,20 @@ async def rinomina(conv_id: uuid.UUID, corpo: Rinomina, r: Repository = Depends(
 async def elimina(conv_id: uuid.UUID, r: Repository = Depends(repo)):
     if not await r.elimina(conv_id):
         raise HTTPException(404, "Conversazione non trovata")
+    return Response(status_code=204)
+
+
+@app.post("/api/chat/{conv_id}/ripristina", response_model=ConversazioneRiga)
+async def ripristina(conv_id: uuid.UUID, r: Repository = Depends(repo)):
+    if not await r.ripristina(conv_id):
+        raise HTTPException(404, "Conversazione non presente nel cestino")
+    return await conversazione_o_404(r, conv_id)
+
+
+@app.delete("/api/chat/{conv_id}/definitiva", status_code=204)
+async def elimina_definitiva(conv_id: uuid.UUID, r: Repository = Depends(repo)):
+    if not await r.elimina_definitiva(conv_id):
+        raise HTTPException(404, "Conversazione non presente nel cestino")
     return Response(status_code=204)
 
 
