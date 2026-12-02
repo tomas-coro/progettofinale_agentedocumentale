@@ -5,6 +5,8 @@ Variabili d'ambiente (tutte facoltative):
 - CATALOGO_DB: percorso del database SQLite (default `catalogo.db`);
 - DATI_DIR: cartella con i JSON di prova (default la cartella `dati` del progetto);
 - PASSAGGIO_MAX_CARATTERI: lunghezza massima di un passaggio (default 800).
+La ricerca nelle linee guida usa l'indice creato da `python -m retrieval.ingest`
+(variabili RAG_* e CHROMA_PATH: vedi retrieval/README.md).
 """
 
 import os
@@ -16,6 +18,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, Field
 
 from condivisi.contratti import RisultatoErrore
+from retrieval.linee_guida import LineeGuidaCREA
 from server_mcp import strumenti as s
 from server_mcp.catalogo import Catalogo, crea_db
 from server_mcp.linee_guida import LineeGuidaProva
@@ -38,7 +41,7 @@ def _al_sicuro(calcolo: Callable[[], BaseModel]) -> dict:
         return RisultatoErrore(codice="errore_interno", messaggio=f"Errore interno del server: {e}").model_dump()
 
 
-def crea_server(catalogo: Catalogo, ricerca: LineeGuidaProva) -> FastMCP:
+def crea_server(catalogo: Catalogo, ricerca: LineeGuidaCREA | LineeGuidaProva) -> FastMCP:
     """Crea il server e registra i tre strumenti.
 
     Il modello vede solo i parametri delle funzioni qui sotto: catalogo e
@@ -74,16 +77,13 @@ def crea_server(catalogo: Catalogo, ricerca: LineeGuidaProva) -> FastMCP:
 
 
 def main() -> None:
-    """Prepara i dati di prova e avvia il server."""
+    """Prepara il catalogo di prova, carica l'indice delle linee guida e avvia il server."""
     cartella_dati = Path(os.environ.get("DATI_DIR", DATI_PREDEFINITI))
     percorso_db = Path(os.environ.get("CATALOGO_DB", "catalogo.db"))
     max_caratteri = int(os.environ.get("PASSAGGIO_MAX_CARATTERI", "800"))
 
     crea_db(cartella_dati / "catalogo_prova.json", percorso_db)  # solo se non esiste
-    server = crea_server(
-        Catalogo(percorso_db),
-        LineeGuidaProva(cartella_dati / "linee_guida_prova.json", max_caratteri),
-    )
+    server = crea_server(Catalogo(percorso_db), LineeGuidaCREA(max_caratteri))
     print("Server MCP in ascolto su http://0.0.0.0:8000/mcp", flush=True)
     server.run(transport="streamable-http")
 

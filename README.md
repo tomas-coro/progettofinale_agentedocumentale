@@ -8,6 +8,6 @@ Progetto finale — Traccia C: assistente per la scelta consapevole di prodotti 
 |---|---|
 | Agente e strumenti (grafo, server MCP) | `feature/agente` |
 | Applicazione (interfaccia web, database conversazioni, Docker Compose) | `feature/app` |
-| Documenti e retrieval | da definire |
+| Documenti e retrieval (ingestion, indice, ricerca nelle linee guida) | `feature/retrieval` |
 
 Prerequisiti, configurazione, ingestion e avvio verranno descritti qui.

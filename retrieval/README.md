@@ -17,35 +17,36 @@ Se l'indice non è raggiungibile `cerca` solleva un'eccezione, che `_al_sicuro` 
 Verificato con `server_mcp.strumenti.cerca_linee_guida` del ramo `feature/agente`: passaggi validi per `RisultatoPassaggi`
 ed errori `direttiva_inesistente`, `nessun_risultato_pertinente`, `parametri_non_validi` corretti.
 
-Modifiche da fare quando i rami vengono uniti:
+Aggancio nel server MCP (ramo `feature/integrazione-retrieval`, basato su `feature/agente`):
 
-1. `server_mcp/server_mcp/server.py`
+1. `server_mcp/server_mcp/server.py`: `main()` usa `LineeGuidaCREA(max_caratteri)` al posto di `LineeGuidaProva`
+   (che resta per i test del server).
+2. `server_mcp/pyproject.toml`: dipendenza dal pacchetto locale `retrieval`.
+3. `server_mcp/Dockerfile`: installa `retrieval`, scarica il modello di embedding in fase di build
+   (`RAG_EMBEDDING_CACHE=/modelli`), mette l'indice in `/dati/chroma` accanto a `catalogo.db` e al primo avvio
+   esegue `python -m retrieval.ingest --se-vuota` prima del server. Ha un `HEALTHCHECK` con `start_period` di 1800 s.
 
-   ```python
-   from retrieval.linee_guida import LineeGuidaCREA
-   ...
-   server = crea_server(Catalogo(percorso_db), LineeGuidaCREA(max_caratteri))
-   ```
+Da fare nel `docker-compose.yml` (ramo `feature/app`) quando si sostituisce `agente-finto` con l'agente vero:
+il servizio `mcp` deve avere un **volume su `/dati`** (altrimenti l'indice si rifà a ogni avvio) e l'agente deve
+dipendere da `mcp` con `condition: service_healthy`, perché il primo avvio dura circa 14 minuti. Gli avvii successivi
+sono immediati. L'immagine del server MCP cresce di circa 4 GB (modello di embedding e dipendenze).
 
-2. `server_mcp/Dockerfile`: installare il pacchetto, scaricare il modello in fase di build e indicizzare al primo avvio
+```yaml
+  mcp:
+    build:
+      context: .
+      dockerfile: server_mcp/Dockerfile
+    volumes:
+      - dati_mcp:/dati
+  agente:
+    depends_on:
+      mcp:
+        condition: service_healthy
+```
 
-   ```dockerfile
-   COPY retrieval ./retrieval
-   RUN pip install --no-cache-dir ./retrieval
-   ENV RAG_PDF_PATH=/src/retrieval/dati/linee_guida_crea_2018.pdf \
-       CHROMA_PATH=/dati/chroma \
-       RAG_EMBEDDING_CACHE=/modelli \
-       PASSAGGIO_MAX_CARATTERI=1200
-   RUN python -c "from retrieval.store import _modello; _modello()"
-   CMD ["sh", "-c", "python -m retrieval.ingest --se-vuota && python -m server_mcp.server"]
-   ```
-
-   `/dati` deve essere un volume (lo è già per `catalogo.db`), così l'indice resta tra un riavvio e l'altro.
-   `PASSAGGIO_MAX_CARATTERI=1200` evita di troncare i chunk (lunghi al massimo 1200 caratteri).
-
-3. `docker-compose.yml`: il primo avvio del servizio del server MCP dura circa 14 minuti (indicizzazione su CPU); un
-   healthcheck sul server con `start_period` di almeno 1800 s evita che l'agente parta prima. Gli avvii successivi
-   sono immediati. L'immagine cresce di circa 4 GB (modello di embedding e dipendenze).
+**Lunghezza dei passaggi**: i chunk sono lunghi fino a 1200 caratteri, mentre `PASSAGGIO_MAX_CARATTERI` del server
+vale 800 (scelta di Syria per stare nel budget di contesto del modello locale), quindi i passaggi più lunghi vengono
+troncati. Con `PASSAGGIO_MAX_CARATTERI=1200` arrivano interi, al costo di circa 400 token in più con k=4.
 
 ## Corpus
 

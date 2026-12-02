@@ -6,3 +6,5 @@
 **/__pycache__
 **/*.egg-info
 **/*.db
+retrieval/chroma_db
+retrieval/.cache
