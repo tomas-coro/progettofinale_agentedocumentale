@@ -1,6 +1,6 @@
 # Assistente agentico per la spesa e l'alimentazione (Traccia C)
 
-Progetto finale ITS Alto Adriatico 2026/2027. Prototipo di assistente agentico con modello linguistico locale (LM Studio), strumenti esposti via MCP, recupero documentale (RAG) sulle Linee guida CREA 2018 e catalogo prodotti da Open Food Facts, interfaccia web a conversazioni.
+Progetto finale ITS Alto Adriatico 2026/2027. Prototipo di assistente agentico con modello linguistico locale (LM Studio), strumenti esposti via MCP, recupero documentale (RAG, indice Chroma) sulle Linee guida CREA 2018 e catalogo prodotti da Open Food Facts, interfaccia web a conversazioni.
 
 Scadenza di consegna: 16 dicembre 2026.
 
@@ -28,7 +28,7 @@ Browser --> frontend --> backend --> agente --> LM Studio (sull'host)
                             |           |
                         database     server MCP (strumenti)
                       (PostgreSQL)      |
-                                    Qdrant + catalogo prodotti
+                                    indice Chroma (linee guida) + catalogo prodotti
 ```
 
 Il front-end parla solo con il back-end. Il back-end salva le conversazioni e inoltra le domande all'agente. L'agente non è esposto all'esterno. I formati dei messaggi tra i componenti sono in [docs/contratti.md](docs/contratti.md): sono il punto di accordo fra i tre membri del gruppo e si modificano solo di comune accordo.
@@ -63,7 +63,7 @@ cd frontend && uv run pytest       # pagine, componenti, sicurezza dei contenuti
 | Interfaccia web | scheletro funzionante: conversazioni, streaming con Markdown formattato in tempo reale, schede prodotto, fonti, strumenti, errori, tema, gesture |
 | Back-end e database | funzionanti con PostgreSQL |
 | Agente e server MCP | l'agente finto parla già il contratto di Syria; l'agente vero e il server MCP (ramo `feature/agente`) vanno ancora uniti al compose |
-| Ingestion e retrieval | da iniziare (Jiawei) |
-| Docker Compose | 4 servizi: database, agente, back-end, front-end. Mancano Qdrant e server MCP |
+| Ingestion e retrieval | pipeline di Jiawei pronta nel ramo `feature/retrieval` (`retrieval/`: PDF, chunking, embedding e5-large, indice Chroma, ricerca con `LineeGuidaCREA`); da unire in `dev` e collegare al server MCP. Limiti noti nel suo README |
+| Docker Compose | 4 servizi: database, agente, back-end, front-end. Manca il server MCP, che include l'indice Chroma incorporato (non è un servizio a parte). Il primo avvio indicizza per circa 14 minuti e l'immagine cresce di circa 4 GB (dati del README di Jiawei, non provati) |
 
 Limiti noti dell'interfaccia, da sistemare: i caratteri arrivano da Google Fonts (serve la rete).
