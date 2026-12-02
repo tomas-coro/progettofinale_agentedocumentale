@@ -4,7 +4,7 @@ Avvio: `python -m server_mcp.server` → http://0.0.0.0:8000/mcp
 Variabili d'ambiente (tutte facoltative):
 - CATALOGO_DB: percorso del database SQLite (default `catalogo.db`);
 - DATI_DIR: cartella con i JSON di prova (default la cartella `dati` del progetto);
-- PASSAGGIO_MAX_CARATTERI: lunghezza massima di un passaggio (default 800).
+- PASSAGGIO_MAX_CARATTERI: lunghezza massima di un passaggio (default 1200).
 La ricerca nelle linee guida usa l'indice creato da `python -m retrieval.ingest`
 (variabili RAG_* e CHROMA_PATH: vedi retrieval/README.md).
 """
@@ -68,7 +68,7 @@ def crea_server(catalogo: Catalogo, ricerca: LineeGuidaCREA | LineeGuidaProva) -
     @server.tool(name="cerca_linee_guida", description=s.DESCRIZIONE_CERCA_LINEE_GUIDA)
     def cerca_linee_guida(
         query: Annotated[str, Field(description="Domanda o parole chiave")],
-        direttiva: Annotated[int | None, Field(description="Numero della direttiva (1-13), facoltativo")] = None,
+        direttiva: Annotated[int | None, Field(description="Numero della direttiva (0-13, 0 = Introduzione), facoltativo")] = None,
         k: Annotated[int, Field(description="Numero di passaggi (massimo 8)")] = 4,
     ) -> dict:
         return _al_sicuro(lambda: s.cerca_linee_guida(ricerca, query, direttiva, k))
@@ -80,7 +80,7 @@ def main() -> None:
     """Prepara il catalogo di prova, carica l'indice delle linee guida e avvia il server."""
     cartella_dati = Path(os.environ.get("DATI_DIR", DATI_PREDEFINITI))
     percorso_db = Path(os.environ.get("CATALOGO_DB", "catalogo.db"))
-    max_caratteri = int(os.environ.get("PASSAGGIO_MAX_CARATTERI", "800"))
+    max_caratteri = int(os.environ.get("PASSAGGIO_MAX_CARATTERI", "1200"))
 
     crea_db(cartella_dati / "catalogo_prova.json", percorso_db)  # solo se non esiste
     server = crea_server(Catalogo(percorso_db), LineeGuidaCREA(max_caratteri))

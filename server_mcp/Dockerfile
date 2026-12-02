@@ -21,6 +21,7 @@ ENV DATI_DIR=/src/server_mcp/dati \
     CATALOGO_DB=/dati/catalogo.db \
     RAG_PDF_PATH=/src/retrieval/dati/linee_guida_crea_2018.pdf \
     CHROMA_PATH=/dati/chroma \
+    PASSAGGIO_MAX_CARATTERI=1200 \
     PYTHONUNBUFFERED=1
 
 EXPOSE 8000
