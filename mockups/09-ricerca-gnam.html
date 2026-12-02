@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!--
+  viewer-template.html · scocca del visualizzatore di direzioni (skill `mockup`)
+  ─────────────────────────────────────────────────────────────────────────────
+  SCOCCA FISSA, CONTENUTO VARIABILE.
+  La skill sostituisce SOLO il contenuto di <div id="panels"> con i 3/4 pannelli
+  reali. Ogni direzione è un <section class="dir-panel" data-name data-mood data-why>
+  che contiene SOLO il design di anteprima: la barra-titolo (nome+mood) e la riga
+  "perché" sono disegnate automaticamente dallo script qui sotto.
+  I chip in #chips sono generati automaticamente, uno per pannello.
+  NON modificare la scocca o lo script: cambia solo #panels (e <title>).
+-->
+<title>Ricerca nelle conversazioni · Gnam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;1,6..96,500&family=Hanken+Grotesk:wght@400;500;600;700&family=Fredoka:wght@500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14171e; --ink-2:#1b1f28; --ink-3:#232936;
+    --line:#323a4a; --bone:#e9e4d8; --bone-dim:#a39e93;
+    --brass:#e0a96d; --brass-deep:#b9824a; --ok:#7fb59a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(1200px 600px at 80% -10%, #1d2230 0, transparent 60%), var(--ink);
+    color:var(--bone); font-family:"Hanken Grotesk",sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.035;z-index:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .wrap{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:24px 18px 64px}
+
+  header.top{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:18px}
+  .eyebrow{font-size:.7rem;letter-spacing:.28em;text-transform:uppercase;color:var(--brass);font-weight:700}
+  h1{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:clamp(1.4rem,4vw,2rem);margin:.35rem 0 0;letter-spacing:-.015em}
+  .lead{color:var(--bone-dim);font-size:.9rem;margin:.45rem 0 0;max-width:52ch}
+
+  /* chip bar */
+  #chips{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}
+  #chips button{
+    font:inherit;font-weight:600;font-size:.84rem;color:var(--bone-dim);
+    background:var(--ink-2);border:1px solid var(--line);border-radius:11px;
+    padding:10px 15px;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:8px;
+    transition:color .15s ease, background .15s ease, border-color .15s ease;
+  }
+  #chips button:hover{color:var(--bone)}
+  #chips button[aria-pressed="true"]{border-color:var(--brass);color:var(--bone);background:var(--ink-3)}
+  #chips button .swatch{width:11px;height:11px;border-radius:4px;background:var(--brass);flex:none}
+
+  /* palco */
+  #stage{position:relative}
+  .dir-panel[hidden]{display:none}
+  .dir-panel{animation:fade .28s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .dir-card{background:var(--ink-2);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .dir-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid var(--line)}
+  .dir-name{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:1.1rem;line-height:1.15}
+  .dir-mood{font-size:.74rem;color:var(--bone-dim);margin-top:2px}
+  .dir-tag{font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700;padding:5px 9px;border-radius:99px;white-space:nowrap;background:var(--ink-3);color:var(--bone-dim);border:1px solid var(--line)}
+  .dir-tag[data-role="Attuale"]{background:rgba(224,169,109,.16);color:var(--brass);border-color:var(--brass-deep)}
+  .dir-tag[data-role="Variante +"]{background:rgba(127,181,154,.14);color:var(--ok);border-color:#3f5a4f}
+  .dir-body{padding:20px 18px}
+  .dir-why{display:flex;gap:9px;align-items:flex-start;padding:13px 18px;border-top:1px solid var(--line);background:rgba(255,255,255,.015);font-size:.82rem;color:var(--bone-dim)}
+  .dir-why b{color:var(--bone);font-weight:600}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+
+  /* ───────── stili di esempio dei pannelli (la skill li sostituisce) ───────── */
+  .demo-nav{display:flex;gap:8px;align-items:center;font-size:.7rem;color:var(--bone-dim);margin-bottom:14px}
+  .demo-dot{width:8px;height:8px;border-radius:99px;background:var(--line)}
+  .demo-h{margin:0 0 8px;line-height:1.05}
+  .demo-p{margin:0 0 16px;font-size:.86rem;color:var(--bone-dim)}
+  .demo-btn{font:inherit;font-weight:700;font-size:.82rem;border:0;border-radius:9px;padding:11px 16px;min-height:44px;cursor:pointer;transition:transform .12s ease, filter .12s ease}
+  .demo-btn:hover{transform:translateY(-2px);filter:brightness(1.07)}
+  .t-edit .demo-h{font-family:"Bodoni Moda",serif;font-weight:500;font-size:1.7rem;color:#f1ece1}
+  .t-edit .demo-btn{background:#e9e4d8;color:#181818}
+  .t-retro{background:linear-gradient(180deg,#241a12,#1b1f28);margin:-20px -18px;padding:20px 18px;border-radius:0}
+  .t-retro .demo-h{font-family:"Bodoni Moda",serif;font-style:italic;font-weight:500;font-size:1.7rem;color:#f0c98a}
+  .t-retro .demo-btn{background:#d98b3f;color:#1a1206}
+  .t-tech .demo-h{font-family:"Hanken Grotesk";font-weight:700;letter-spacing:-.02em;font-size:1.6rem;color:#dfe7f2}
+  .t-tech .demo-btn{background:#5b7fb0;color:#0c1118}
+  .modo{display:flex;gap:8px;margin:0 0 14px}
+  .modo button{font:inherit;font-weight:600;font-size:.8rem;min-height:44px;padding:0 16px;border-radius:11px;border:1px solid var(--line);background:var(--ink-2);color:var(--bone-dim);cursor:pointer}
+  .modo button[aria-pressed="true"]{border-color:var(--brass);color:var(--bone);background:var(--ink-3)}
+  .dir-body{padding:14px}
+  .mk{--bg:#eef2e6;--surf:#fbfcf7;--surf2:#e3e9d6;--ink:#1f2a1c;--mute:#5d6b55;--line:#cfd8bf;--acc:#2f6b3a;--acc-ink:#fff;--evid:#f6e27a;--evid-ink:#3b3200;--rosso:#c8321e;--ease:cubic-bezier(.2,.8,.2,1);
+    position:relative;overflow:hidden;border-radius:14px;background:var(--bg);color:var(--ink);font-family:"Hanken Grotesk",sans-serif;height:560px;display:grid;grid-template-columns:300px 1fr;line-height:1.35}
+  .mk[data-mode="mob"]{grid-template-columns:1fr;max-width:370px;margin:0 auto}
+  .mk[data-mode="mob"] .main{display:none}
+  .mk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .mk button{font:inherit;color:inherit;cursor:pointer}
+  .mk .side{position:relative;display:flex;flex-direction:column;min-height:0;margin:10px;background:var(--surf2);border-radius:20px;overflow:hidden}
+  .mk .brand{display:flex;align-items:center;gap:10px;padding:14px 14px 10px;font-family:"Fredoka",sans-serif;font-weight:600;font-size:1.4rem;line-height:1}
+  .mk .brand i{width:44px;height:44px;border-radius:13px;background:#2d6a3a;display:grid;place-items:center;color:#fff}
+  .mk .tools{display:flex;gap:8px;padding:0 12px 10px;position:relative;min-height:56px}
+  .mk .newbtn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border:0;border-radius:17px;background:var(--acc);color:var(--acc-ink);font-weight:700;font-size:.9rem}
+  .mk .lente{width:46px;min-height:46px;border:0;border-radius:17px;background:var(--surf);display:grid;place-items:center;color:var(--ink);transition:transform .12s,background .15s}
+  .mk .lente:active{transform:scale(.94)}
+  .mk .lst{list-style:none;margin:0;padding:0 8px 10px;overflow-y:auto;flex:1}
+  .mk .grp{padding:10px 8px 4px;font-size:.66rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+  .mk .res,.mk .cvx{list-style:none;border-radius:14px;padding:8px 12px;margin-bottom:2px;min-height:48px;cursor:pointer;outline:none}
+  .mk .res:hover,.mk .res:focus-visible,.mk .cvx:hover{background:var(--surf)}
+  .mk .rt{font-weight:600;font-size:.88rem;display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .mk .rt .tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mk .rs{font-size:.78rem;color:var(--mute);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .mk .rd{font-size:.7rem;color:var(--mute);margin-top:2px}
+  .mk mark{background:var(--evid);color:var(--evid-ink);border-radius:4px;padding:0 2px}
+  .mk .tag{flex:none;font-size:.62rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:99px;background:#f1ddd6;color:#8a2a18}
+  .mk .res.cest{opacity:.8}
+  .mk .rip{border:0;background:none;padding:6px 0;min-height:32px;font-size:.72rem;font-weight:700;color:var(--acc);text-decoration:underline}
+  .mk .pin{color:var(--mute);width:14px;height:14px}
+  .mk .vuoto{text-align:center;padding:26px 14px;color:var(--mute);font-size:.84rem}
+  .mk .vuoto svg.bolla{width:56px;height:56px;color:var(--acc);margin-bottom:6px;fill:var(--acc);stroke:none}
+  .mk .main{display:flex;flex-direction:column;padding:16px 22px;gap:12px;min-width:0}
+  .mk .main .h{font-family:"Fredoka",sans-serif;font-weight:500;font-size:1.1rem}
+  .mk .main .u{align-self:flex-end;background:var(--acc);color:#fff;padding:9px 13px;border-radius:18px 18px 4px 18px;font-size:.84rem;max-width:80%}
+  .mk .main .a{background:var(--surf);border-radius:14px;padding:10px 14px;font-size:.82rem;color:var(--mute);max-width:90%}
+  .mk .campo{display:flex;align-items:center;gap:8px;background:var(--surf);border-radius:17px;padding:0 12px;min-height:46px;flex:1;min-width:0}
+  .mk .campo input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:.92rem;color:var(--ink);min-height:44px}
+  .mk .campo svg{color:var(--mute)}
+  .mk .x{border:0;background:none;width:32px;height:32px;display:grid;place-items:center;color:var(--mute);border-radius:99px}
+  /* direzione 1 */
+  .d1 .campo{display:none}
+  .d1.on .campo{display:flex;animation:apri .22s var(--ease)}
+  .d1.on .newbtn{display:none}
+  @keyframes apri{from{opacity:0;transform:scaleX(.5);transform-origin:right}to{opacity:1;transform:none}}
+  /* direzione 2 */
+  .d2 .pan{position:absolute;inset:0;background:var(--surf2);display:flex;flex-direction:column;transform:translateX(102%);transition:transform .26s var(--ease)}
+  .d2.on .pan{transform:none}
+  .d2 .ph{display:flex;gap:8px;align-items:center;padding:12px}
+  .d2 .tabs{display:flex;gap:6px;padding:0 12px 8px;overflow-x:auto}
+  .d2 .tabs button{flex:none;min-height:44px;padding:0 13px;border:1.5px solid var(--line);border-radius:12px;background:none;font-size:.78rem;font-weight:600;color:var(--mute)}
+  .d2 .tabs button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:#fff}
+  .d2 .rec{display:flex;flex-wrap:wrap;gap:8px;padding:4px 12px}
+  .d2 .rec button{min-height:44px;padding:0 14px;border:0;border-radius:99px;background:var(--surf);font-size:.82rem;font-weight:600}
+  /* direzione 3 */
+  .d3 .ov{position:absolute;inset:0;z-index:5;background:rgba(20,30,18,.5);display:none;align-items:flex-start;justify-content:center;padding:34px 14px 14px}
+  .d3 .ov.on{display:flex}
+  .d3 .pal{width:min(760px,100%);max-height:100%;background:var(--surf);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.3);animation:sale .22s var(--ease)}
+  @keyframes sale{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+  .d3 .pal .campo{border-radius:0;border-bottom:1px solid var(--line);background:none;flex:none;padding:0 16px}
+  .d3 .cols{display:grid;grid-template-columns:1fr 1fr;min-height:0;flex:1}
+  .d3 .mk-l{overflow-y:auto;padding:8px;border-right:1px solid var(--line);max-height:380px;margin:0;list-style:none}
+  .d3 .res.sel{background:var(--surf2)}
+  .d3 .pv{padding:14px 16px;font-size:.82rem;overflow-y:auto;color:var(--mute)}
+  .d3 .pv b{display:block;color:var(--ink);font-family:"Fredoka",sans-serif;font-weight:500;font-size:1rem;margin-bottom:8px}
+  .d3 .pv p{margin:0 0 8px;padding:8px 10px;border-radius:12px;background:var(--surf2)}
+  .d3 .kb{display:flex;gap:12px;justify-content:space-between;padding:8px 16px;border-top:1px solid var(--line);font-size:.7rem;color:var(--mute)}
+  .d3 kbd{font-family:"IBM Plex Mono",monospace;background:var(--surf2);border-radius:5px;padding:1px 6px}
+  .mk[data-mode="mob"].d3 .cols{grid-template-columns:1fr}
+  .mk[data-mode="mob"].d3 .pv{display:none}
+  .mk[data-mode="mob"].d3 .mk-l{border-right:0}
+  .mk input::-webkit-search-cancel-button,.mk input::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
+  .mk .res .tt{white-space:normal;overflow:visible}
+  @media (prefers-reduced-motion:reduce){.mk *{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="eyebrow">Direzioni a confronto</div>
+    <h1 id="mockTitle">Ricerca nelle conversazioni</h1>
+    <p class="lead">Tocca un nome in alto per cambiare direzione. Ogni tile mostra l'estetica, un'interazione viva e il <b>perché</b>.</p>
+  </header>
+
+  <nav id="chips" role="tablist" aria-label="Direzioni"></nav>
+
+  <main id="stage">
+    <div id="panels">
+      <section class="dir-panel" data-name="Campo in testa" data-mood="ricerca in linea · alla Notion mobile" data-why="Non apre niente di nuovo: l'elenco stesso si filtra, quindi è il gesto più corto per ritrovare una chat." data-role="">
+        <div class="mk" data-dir="1"></div>
+      </section>
+      <section class="dir-panel" data-name="Pannello Cerca" data-mood="schermata dedicata · alla Slack" data-why="Più spazio per filtri e gruppi (titoli, messaggi, cestino): il più chiaro quando le chat sono tante." data-role="" hidden>
+        <div class="mk" data-dir="2"></div>
+      </section>
+      <section class="dir-panel" data-name="Palette centrale" data-mood="comando rapido · alla Linear" data-why="Anteprima del messaggio trovato e tastiera (Ctrl K, frecce, Invio): il più veloce da desktop." data-role="" hidden>
+        <div class="mk" data-dir="3"></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── Scocca generica: chip auto-costruiti dai pannelli, uno visibile alla volta ──
+(function(){
+  const panelsBox = document.getElementById('panels');
+  const panels = [...panelsBox.querySelectorAll('.dir-panel')];
+  const chips = document.getElementById('chips');
+
+  // Disegna la chrome (barra nome+mood, riga "perché") dentro ogni pannello dai data-*
+  panels.forEach(p=>{
+    const inner = p.innerHTML;
+    const role = p.dataset.role || '';
+    const tag = role ? `<span class="dir-tag" data-role="${role}">${role}</span>` : `<span class="dir-tag">Direzione</span>`;
+    p.innerHTML = `
+      <div class="dir-card">
+        <div class="dir-head">
+          <div>
+            <div class="dir-name">${p.dataset.name||'Direzione'}</div>
+            <div class="dir-mood">${p.dataset.mood||''}</div>
+          </div>${tag}
+        </div>
+        <div class="dir-body">${inner}</div>
+        ${p.dataset.why ? `<div class="dir-why">✶&nbsp;<span><b>Perché:</b> ${p.dataset.why}</span></div>` : ``}
+      </div>`;
+  });
+
+  function show(i){
+    panels.forEach((p,j)=>p.toggleAttribute('hidden', j!==i));
+    [...chips.children].forEach((c,j)=>c.setAttribute('aria-pressed', j===i));
+  }
+
+  panels.forEach((p,i)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.setAttribute('role','tab');
+    b.setAttribute('aria-pressed', i===0 ? 'true':'false');
+    b.innerHTML = `<span class="swatch"></span>${p.dataset.name || ('Direzione '+(i+1))}`;
+    b.addEventListener('click', ()=>show(i));
+    chips.appendChild(b);
+  });
+
+  show(0);
+
+  // Esempio di interazione "viva ma leggera" con dato finto in localStorage.
+  // (La skill può riusare lo stesso pattern data-save nei pannelli reali.)
+  document.addEventListener('click', e=>{
+    const btn = e.target.closest('[data-save]');
+    if(!btn) return;
+    const on = btn.dataset.on === '1';
+    btn.dataset.on = on ? '0':'1';
+    btn.textContent = on ? 'Salva' : 'Salvato ✓';
+    try{ localStorage.setItem('mockup-demo-saved', on ? '0':'1'); }catch(_){}
+  });
+})();
+</script>
+<script>
+(function(){
+const CH=[
+ {id:1,t:"Sono celiaco: posso mangiare i biscotti?",d:"oggi, 09:59",pin:1,m:["Sono celiaco: posso mangiare i biscotti?","I frollini dichiarano glutine: da evitare. Cerca prodotti con la spiga barrata."]},
+ {id:2,t:"Quanto zucchero al giorno?",d:"oggi, 10:00",pin:1,m:["Quanto zucchero al giorno?","Le linee guida CREA indicano di limitare gli zuccheri semplici sotto il 15% delle calorie."]},
+ {id:3,t:"Confronto yogurt",d:"ieri",m:["Confronta lo yogurt bianco con quello alla frutta.","Lo yogurt alla frutta ha circa 12 g di zuccheri per 100 g contro 4 g del bianco."]},
+ {id:4,t:"Allergia alla frutta a guscio",d:"24 novembre",m:["Sono allergico alla frutta a guscio: quale biscotto posso comprare?","Possibili tracce di nocciole: controlla l'etichetta prima di comprare."]},
+ {id:5,t:"Sale e pressione",d:"22 novembre",m:["Quanto sale posso mangiare?","Meno di 5 g al giorno secondo le linee guida: attenzione a salumi e pane."]},
+ {id:6,t:"Merenda per bambini",d:"20 novembre",m:["Idee di merenda senza latticini","Frutta fresca, pane con marmellata e crackers senza latte."]},
+ {id:7,t:"Olio extravergine",d:"15 novembre",cest:1,m:["Meglio olio di oliva o di semi?","L'olio extravergine di oliva è la scelta consigliata per condire."]}
+];
+const L='<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+const PIN='<svg class="pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7"/></svg>';
+const BOLLA='<svg class="bolla" viewBox="0 0 64 64"><path d="M10 8h44a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H30L17 58V46h-7a8 8 0 0 1-8-8V16a8 8 0 0 1 8-8z"/><circle cx="23" cy="26" r="3.4" fill="#fff"/><circle cx="41" cy="26" r="3.4" fill="#fff"/><path d="M22 38q2.5-4 5 0t5 0t5 0" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>';
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function mark(t,q){if(!q)return esc(t);const i=norm(t).indexOf(q);if(i<0)return esc(t);return esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>'+esc(t.slice(i+q.length))}
+function snip(t,q){const i=norm(t).indexOf(q),a=Math.max(0,i-22),b=Math.min(t.length,i+q.length+44);return (a>0?'…':'')+t.slice(a,b)+(b<t.length?'…':'')}
+function cerca(raw){const q=norm(raw.trim());if(q.length<2)return{q:'',r:null};const r=CH.map(c=>{const inT=norm(c.t).includes(q);const m=c.m.find(x=>norm(x).includes(q));return(inT||m)?{c,inT,m}:null}).filter(Boolean);return{q,r}}
+function item(x,q,sel){const c=x.c;return '<li class="res'+(c.cest?' cest':'')+(sel?' sel':'')+'" tabindex="0" data-id="'+c.id+'"><div class="rt"><span class="tt">'+mark(c.t,q)+'</span>'+(c.cest?'<span class="tag">Nel cestino</span>':'')+'</div>'+(x.m?'<div class="rs">'+mark(snip(x.m,q),q)+'</div>':'')+'<div class="rd">'+c.d+(c.cest?' · <button class="rip" type="button">Ripristina</button>':'')+'</div></li>'}
+function elenco(){const f=CH.filter(c=>c.pin&&!c.cest),a=CH.filter(c=>!c.pin&&!c.cest);const v=c=>'<li class="cvx"><div class="rt"><span class="tt">'+esc(c.t)+'</span>'+(c.pin?PIN:'')+'</div><div class="rd">'+c.d+'</div></li>';return '<li class="grp">Fissate</li>'+f.map(v).join('')+'<li class="grp">Conversazioni</li>'+a.map(v).join('')}
+function nulla(q){return '<li class="vuoto">'+BOLLA+'<br>Gnam non ha trovato nulla per <b>'+esc(q)+'</b>.<br>Prova con un\'altra parola.</li>'}
+function telaio(inside,extra){return '<div class="side"><div class="brand"><i><svg viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1z"/><path d="M12 6v13"/></svg></i>Gnam!</div>'+inside+'</div><div class="main"><div class="h">Quanto zucchero al giorno?</div><div class="u">Quanto zucchero al giorno?</div><div class="a">Le linee guida CREA indicano di limitare gli zuccheri semplici sotto il 15% delle calorie.</div></div>'+(extra||'')}
+const box=n=>document.querySelector('.mk[data-dir="'+n+'"]');
+
+/* D1 */
+(function(){const mk=box(1);mk.classList.add('d1');
+mk.innerHTML=telaio('<div class="tools"><button class="newbtn" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nuova conversazione</button><label class="campo">'+L+'<input type="search" placeholder="Cerca nelle chat" aria-label="Cerca nelle conversazioni"></label><button class="lente" type="button" aria-label="Cerca">'+L+'</button></div><ul class="lst"></ul>');
+const lst=mk.querySelector('.lst'),inp=mk.querySelector('input'),bt=mk.querySelector('.lente');
+const draw=()=>{const {q,r}=cerca(inp.value);lst.innerHTML=r===null?elenco():(r.length?r.map(x=>item(x,q)).join(''):nulla(inp.value.trim()))};
+const set=on=>{mk.classList.toggle('on',on);bt.innerHTML=on?'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>':L;bt.setAttribute('aria-label',on?'Chiudi la ricerca':'Cerca');if(on)inp.focus();else{inp.value='';draw()}};
+bt.onclick=()=>set(!mk.classList.contains('on'));inp.oninput=draw;mk.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});draw()})();
+
+/* D2 */
+(function(){const mk=box(2);mk.classList.add('d2');
+mk.innerHTML=telaio('<div class="tools"><button class="newbtn" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nuova conversazione</button><button class="lente" type="button" aria-label="Cerca">'+L+'</button></div><ul class="lst"></ul><div class="pan"><div class="ph"><button class="x" type="button" aria-label="Indietro" style="width:44px;height:44px"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><label class="campo">'+L+'<input type="search" placeholder="Cerca nelle chat" aria-label="Cerca nelle conversazioni"></label></div><div class="tabs" role="group" aria-label="Filtri"></div><ul class="lst pl"></ul></div>');
+const lst=mk.querySelector('.lst'),pl=mk.querySelector('.pl'),inp=mk.querySelector('input'),tabs=mk.querySelector('.tabs');lst.innerHTML=elenco();
+let f='Tutte';const FT=['Tutte','Titoli','Messaggi','Cestino'];
+const drawTabs=()=>{tabs.innerHTML=FT.map(t=>'<button type="button" aria-pressed="'+(t===f)+'">'+t+'</button>').join('')};
+const draw=()=>{const {q,r}=cerca(inp.value);
+ if(r===null){pl.innerHTML='<li class="grp">Ricerche recenti</li><li style="list-style:none"><div class="rec">'+['glutine','zucchero','yogurt'].map(w=>'<button type="button" data-w="'+w+'">'+w+'</button>').join('')+'</div></li><li class="vuoto" style="padding-top:14px">Scrivi almeno 2 lettere: cerco nei titoli e nei messaggi.</li>';return}
+ let x=r;if(f==='Titoli')x=r.filter(a=>a.inT);if(f==='Messaggi')x=r.filter(a=>a.m);if(f==='Cestino')x=r.filter(a=>a.c.cest);
+ if(!x.length){pl.innerHTML=nulla(inp.value.trim());return}
+ const t=x.filter(a=>a.inT),m=x.filter(a=>!a.inT);
+ pl.innerHTML=(t.length?'<li class="grp">Nei titoli · '+t.length+'</li>'+t.map(a=>item(a,q)).join(''):'')+(m.length?'<li class="grp">Nei messaggi · '+m.length+'</li>'+m.map(a=>item(a,q)).join(''):'')};
+const set=on=>{mk.classList.toggle('on',on);if(on){inp.focus();drawTabs();draw()}else inp.value=''};
+mk.querySelector('.lente').onclick=()=>set(true);mk.querySelector('.ph .x').onclick=()=>set(false);
+inp.oninput=draw;tabs.onclick=e=>{const b=e.target.closest('button');if(!b)return;f=b.textContent;drawTabs();draw()};
+pl.onclick=e=>{const b=e.target.closest('[data-w]');if(b){inp.value=b.dataset.w;draw()}};
+mk.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});drawTabs();draw()})();
+
+/* D3 */
+(function(){const mk=box(3);mk.classList.add('d3');
+mk.innerHTML=telaio('<div class="tools"><button class="newbtn" type="button"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nuova conversazione</button><button class="lente" type="button" aria-label="Cerca (Ctrl K)">'+L+'</button></div><ul class="lst"></ul>','<div class="ov"><div class="pal" role="dialog" aria-label="Cerca nelle conversazioni"><label class="campo">'+L+'<input type="search" placeholder="Cerca nelle chat" aria-label="Cerca nelle conversazioni"><button class="x" type="button" aria-label="Chiudi"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label><div class="cols"><ul class="mk-l"></ul><div class="pv"></div></div><div class="kb"><span><kbd>↑</kbd> <kbd>↓</kbd> scorri</span><span><kbd>Invio</kbd> apri</span><span><kbd>Esc</kbd> chiudi</span></div></div></div>');
+mk.querySelector('.lst').innerHTML=elenco();
+const ov=mk.querySelector('.ov'),inp=mk.querySelector('input'),ul=mk.querySelector('.mk-l'),pv=mk.querySelector('.pv');let R=[],S=0,Q='';
+const draw=()=>{const {q,r}=cerca(inp.value);Q=q;R=r||[];S=0;
+ if(r===null){ul.innerHTML='<li class="vuoto">Scrivi almeno 2 lettere.<br>Cerco nei titoli e nei messaggi.</li>';pv.innerHTML='';return}
+ if(!R.length){ul.innerHTML=nulla(inp.value.trim());pv.innerHTML='';return}
+ ul.innerHTML=R.map((a,i)=>item(a,q,i===S)).join('');prev()};
+const prev=()=>{const a=R[S];if(!a){pv.innerHTML='';return}pv.innerHTML='<b>'+esc(a.c.t)+'</b>'+a.c.m.map(t=>'<p>'+mark(t,Q)+'</p>').join('')};
+const sel=i=>{if(!R.length)return;S=(i+R.length)%R.length;[...ul.children].forEach((li,k)=>li.classList.toggle('sel',k===S));ul.children[S].scrollIntoView({block:'nearest'});prev()};
+const set=on=>{ov.classList.toggle('on',on);if(on){inp.focus();draw()}else inp.value=''};
+mk.querySelector('.lente').onclick=()=>set(true);mk.querySelector('.ov .x').onclick=()=>set(false);
+ov.addEventListener('mousedown',e=>{if(e.target===ov)set(false)});
+inp.oninput=draw;ul.addEventListener('mouseover',e=>{const li=e.target.closest('.res');if(li)sel([...ul.children].indexOf(li))});
+inp.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();sel(S+1)}else if(e.key==='ArrowUp'){e.preventDefault();sel(S-1)}else if(e.key==='Enter'){e.preventDefault();set(false)}});
+mk.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&mk.offsetParent){e.preventDefault();set(true)}})})();
+
+/* interruttore dispositivo */
+const bar=document.createElement('div');bar.className='modo';bar.innerHTML='<button type="button" data-m="desk" aria-pressed="true">Desktop</button><button type="button" data-m="mob" aria-pressed="false">Mobile</button>';
+document.getElementById('chips').before(bar);
+bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.mk').forEach(m=>m.dataset.mode=b.dataset.m)};
+document.querySelectorAll('.mk').forEach(m=>m.dataset.mode='desk');
+})();
+</script>
+</body>
+</html>

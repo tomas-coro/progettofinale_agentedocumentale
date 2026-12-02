@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titolo %}{{ titolo }} · Gnam{% endblock %}
+{% block corpo %}
+<main class="pagina-errore">
+  <h1>{{ titolo }}</h1>
+  <p>{{ testo }}</p>
+  <a class="newbtn" href="/">Torna all'inizio</a>
+</main>
+{% endblock %}

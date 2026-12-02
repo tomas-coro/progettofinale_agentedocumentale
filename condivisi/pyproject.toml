@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "condivisi"
+version = "0.1.0"
+description = "Modelli condivisi tra agente, server MCP e interfaccia (contratto)"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.7"]
+
+[tool.setuptools]
+packages = ["condivisi"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

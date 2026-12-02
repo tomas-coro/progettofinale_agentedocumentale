@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!--
+  viewer-template.html · scocca del visualizzatore di direzioni (skill `mockup`)
+  ─────────────────────────────────────────────────────────────────────────────
+  SCOCCA FISSA, CONTENUTO VARIABILE.
+  La skill sostituisce SOLO il contenuto di <div id="panels"> con i 3/4 pannelli
+  reali. Ogni direzione è un <section class="dir-panel" data-name data-mood data-why>
+  che contiene SOLO il design di anteprima: la barra-titolo (nome+mood) e la riga
+  "perché" sono disegnate automaticamente dallo script qui sotto.
+  I chip in #chips sono generati automaticamente, uno per pannello.
+  NON modificare la scocca o lo script: cambia solo #panels (e <title>).
+-->
+<title>Gnam · scontrino</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;1,6..96,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14171e; --ink-2:#1b1f28; --ink-3:#232936;
+    --line:#323a4a; --bone:#e9e4d8; --bone-dim:#a39e93;
+    --brass:#e0a96d; --brass-deep:#b9824a; --ok:#7fb59a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(1200px 600px at 80% -10%, #1d2230 0, transparent 60%), var(--ink);
+    color:var(--bone); font-family:"Hanken Grotesk",sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.035;z-index:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .wrap{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:24px 18px 64px}
+
+  header.top{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:18px}
+  .eyebrow{font-size:.7rem;letter-spacing:.28em;text-transform:uppercase;color:var(--brass);font-weight:700}
+  h1{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:clamp(1.4rem,4vw,2rem);margin:.35rem 0 0;letter-spacing:-.015em}
+  .lead{color:var(--bone-dim);font-size:.9rem;margin:.45rem 0 0;max-width:52ch}
+
+  /* chip bar */
+  #chips{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}
+  #chips button{
+    font:inherit;font-weight:600;font-size:.84rem;color:var(--bone-dim);
+    background:var(--ink-2);border:1px solid var(--line);border-radius:11px;
+    padding:10px 15px;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:8px;
+    transition:color .15s ease, background .15s ease, border-color .15s ease;
+  }
+  #chips button:hover{color:var(--bone)}
+  #chips button[aria-pressed="true"]{border-color:var(--brass);color:var(--bone);background:var(--ink-3)}
+  #chips button .swatch{width:11px;height:11px;border-radius:4px;background:var(--brass);flex:none}
+
+  /* palco */
+  #stage{position:relative}
+  .dir-panel[hidden]{display:none}
+  .dir-panel{animation:fade .28s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .dir-card{background:var(--ink-2);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .dir-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid var(--line)}
+  .dir-name{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:1.1rem;line-height:1.15}
+  .dir-mood{font-size:.74rem;color:var(--bone-dim);margin-top:2px}
+  .dir-tag{font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700;padding:5px 9px;border-radius:99px;white-space:nowrap;background:var(--ink-3);color:var(--bone-dim);border:1px solid var(--line)}
+  .dir-tag[data-role="Attuale"]{background:rgba(224,169,109,.16);color:var(--brass);border-color:var(--brass-deep)}
+  .dir-tag[data-role="Variante +"]{background:rgba(127,181,154,.14);color:var(--ok);border-color:#3f5a4f}
+  .dir-body{padding:20px 18px}
+  .dir-why{display:flex;gap:9px;align-items:flex-start;padding:13px 18px;border-top:1px solid var(--line);background:rgba(255,255,255,.015);font-size:.82rem;color:var(--bone-dim)}
+  .dir-why b{color:var(--bone);font-weight:600}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+
+  /* ───────── stili di esempio dei pannelli (la skill li sostituisce) ───────── */
+  .demo-nav{display:flex;gap:8px;align-items:center;font-size:.7rem;color:var(--bone-dim);margin-bottom:14px}
+  .demo-dot{width:8px;height:8px;border-radius:99px;background:var(--line)}
+  .demo-h{margin:0 0 8px;line-height:1.05}
+  .demo-p{margin:0 0 16px;font-size:.86rem;color:var(--bone-dim)}
+  .demo-btn{font:inherit;font-weight:700;font-size:.82rem;border:0;border-radius:9px;padding:11px 16px;min-height:44px;cursor:pointer;transition:transform .12s ease, filter .12s ease}
+  .demo-btn:hover{transform:translateY(-2px);filter:brightness(1.07)}
+  .t-edit .demo-h{font-family:"Bodoni Moda",serif;font-weight:500;font-size:1.7rem;color:#f1ece1}
+  .t-edit .demo-btn{background:#e9e4d8;color:#181818}
+  .t-retro{background:linear-gradient(180deg,#241a12,#1b1f28);margin:-20px -18px;padding:20px 18px;border-radius:0}
+  .t-retro .demo-h{font-family:"Bodoni Moda",serif;font-style:italic;font-weight:500;font-size:1.7rem;color:#f0c98a}
+  .t-retro .demo-btn{background:#d98b3f;color:#1a1206}
+  .t-tech .demo-h{font-family:"Hanken Grotesk";font-weight:700;letter-spacing:-.02em;font-size:1.6rem;color:#dfe7f2}
+  .t-tech .demo-btn{background:#5b7fb0;color:#0c1118}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="eyebrow">Direzioni a confronto</div>
+    <h1 id="mockTitle">Gnam · scontrino</h1>
+    <p class="lead">Tocca un nome in alto per cambiare direzione. Ogni tile mostra l'estetica, un'interazione viva e il <b>perché</b>.</p>
+  </header>
+
+  <nav id="chips" role="tablist" aria-label="Direzioni"></nav>
+
+  <main id="stage">
+    <div id="panels">
+<style>
+.sc-stage{border-radius:14px;padding:26px 14px 34px;display:grid;justify-items:center;gap:14px;overflow:hidden;position:relative}
+.sc-btn{font:600 .82rem "Hanken Grotesk",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;cursor:pointer;border:1px solid var(--line);background:var(--ink-3);color:var(--bone)}
+.sc-btn:hover{border-color:var(--brass)}
+.sc-note{font-size:.76rem;color:var(--bone-dim);margin:10px 2px 0}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.slot{overflow:hidden;width:100%;display:flex;justify-content:center;padding-bottom:18px}
+.rc{position:relative;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px;line-height:1.55;color:#1c1c18;width:100%}
+.rc .row{display:flex;gap:6px;align-items:baseline}
+.rc .row i{flex:1;border-bottom:2px dotted currentColor;opacity:.4;transform:translateY(-3px)}
+.rc .row.sub{padding-left:14px;font-size:11.5px;opacity:.85}
+.rc .dash{border-top:2px dashed currentColor;opacity:.45;margin:10px 0}
+.rc .cap{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.rc h3{font:600 1.15rem/1.15 "Fredoka",sans-serif;margin:4px 0 2px;letter-spacing:.01em}
+.rc .c{text-align:center}
+.rc small{font-size:10.5px;opacity:.75;display:block}
+.bar{height:34px;margin-top:8px;background:repeating-linear-gradient(90deg,#1c1c18 0 2px,transparent 2px 4px,#1c1c18 4px 5px,transparent 5px 8px,#1c1c18 8px 11px,transparent 11px 12px)}
+.edge{position:absolute;left:0;right:0;height:16px;bottom:-16px;background:linear-gradient(-45deg,transparent 8px,var(--paper) 0),linear-gradient(45deg,transparent 8px,var(--paper) 0);background-size:16px 16px;background-position:left bottom}
+.yes{background:#1c1c18;color:#fbfbf8;padding:0 6px;font-weight:600}
+.nv{border:2px dashed currentColor;padding:0 5px;font-weight:600}
+
+.s1 .sc-stage{background:#e9e6dc;background-image:repeating-linear-gradient(0deg,transparent 0 23px,rgba(0,0,0,.03) 23px 24px)}
+.s1 .slit{width:min(340px,100%);height:7px;border-radius:99px;background:#2b2b27;box-shadow:inset 0 2px 3px #000}
+.s1{--paper:#fbfbf8}
+.s1 .rc{background:var(--paper);padding:20px 18px 14px;max-width:310px}
+.s1 .slot{max-width:340px;margin-top:-14px}
+.s1 .go .rc,.s1 .rc.go{animation:out1 2.2s steps(22) both}
+@keyframes out1{from{transform:translateY(-102%)}to{transform:none}}
+
+.s2 .sc-stage{background:#12301a;background-image:radial-gradient(circle at 20% 0,#1d4a28 0,transparent 55%)}
+.s2{--paper:#f7f0dd}
+.s2 .slit{width:min(300px,100%);height:9px;border-radius:99px;background:#0a1d10;box-shadow:inset 0 2px 4px #000,0 1px 0 #2b5a38}
+.s2 .slot{max-width:360px;margin-top:-14px}
+.s2 .rc{background:var(--paper);padding:18px 18px 12px;max-width:330px;transform:rotate(-1.2deg);box-shadow:0 10px 0 -6px rgba(0,0,0,.18);animation:out2 1.6s cubic-bezier(.2,.8,.25,1) both}
+@keyframes out2{from{transform:translateY(-102%) rotate(-1.2deg)}to{transform:rotate(-1.2deg)}}
+.s2 .grid{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid #1c1c18}
+.s2 .grid div{padding:6px 4px;text-align:center;border-right:2px dashed rgba(28,28,24,.35);border-bottom:2px dashed rgba(28,28,24,.35)}
+.s2 .grid div:nth-child(4n){border-right:0}.s2 .grid div:nth-last-child(-n+4){border-bottom:0}
+.s2 .grid b{display:block;font-size:15px}.s2 .grid span{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;opacity:.7}
+.s2 .stamp{position:absolute;right:6px;top:92px;border:3px solid #b3261e;color:#b3261e;border-radius:6px;padding:3px 10px;font:600 15px/1.1 "Fredoka",sans-serif;letter-spacing:.06em;text-transform:uppercase;transform:rotate(-9deg);background:rgba(247,240,221,.55);mix-blend-mode:multiply;animation:thump .35s ease-out 1.7s both;text-align:center}
+@keyframes thump{from{transform:rotate(-9deg) scale(2.2);opacity:0}to{transform:rotate(-9deg) scale(1);opacity:1}}
+.s2 .chk{display:flex;gap:8px;align-items:center}
+.s2 .box{width:15px;height:15px;border:2px solid #1c1c18;display:grid;place-items:center;font-size:12px;line-height:1;flex:none}
+
+.s3 .sc-stage{background:#f1efe6;background-image:radial-gradient(#d9d5c5 1px,transparent 1px);background-size:14px 14px}
+.s3{--paper:#fff}
+.s3 .rc{background:var(--paper);padding:18px 16px 12px;max-width:380px;box-shadow:0 1px 0 #cfcab8,0 8px 18px -10px rgba(0,0,0,.35)}
+.s3 .slot{overflow:visible;max-width:380px}
+.s3 .tab{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:4px 8px;align-items:baseline}
+.s3 .tab .h{font-weight:600;font-size:10.5px;letter-spacing:.03em;text-transform:uppercase}
+.s3 .tab .n{text-align:right}
+.s3 .tab .win{background:#d7ead0;font-weight:600;padding:0 3px}
+.s3 .ty{overflow:hidden;white-space:nowrap;animation:type 1s steps(34) both;animation-delay:calc(var(--i)*.38s)}
+@keyframes type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.s3 .tot{border-top:3px double #1c1c18;margin-top:8px;padding-top:6px;display:flex;justify-content:space-between;font-weight:600;font-size:14px}
+@media (prefers-reduced-motion:reduce){.s2 .stamp,.s3 .ty,.s1 .rc,.s2 .rc{animation:none}}
+</style>
+
+<section class="dir-panel" data-name="Carta termica" data-mood="bianco sporco + inchiostro nero · alla ricevuta del supermercato" data-why="È lo scontrino riconoscibile da chiunque: righe con puntini, verdetto in nero pieno, e la stampa a scatti lo rende vivo senza distrarre." data-role=""></section>
+<section class="dir-panel" data-name="Timbro e fessura" data-mood="verde bosco + carta crema + timbro rosso · alla cassa di un negozio di quartiere" data-why="Il verdetto è un timbro rosso che «batte» dopo la stampa: il momento importante (contiene glutine) è anche il più visibile." data-role="" hidden></section>
+<section class="dir-panel" data-name="Scontrino confronto" data-mood="carta bianca + colonne A/B · alla ricevuta con due articoli" data-why="Serve ai prodotti confrontati: due colonne, il migliore evidenziato, e le righe che si scrivono una dopo l'altra come in una stampante." data-role="" hidden></section>
+
+<script>
+(function(){
+const secs=document.querySelectorAll('#panels > section.dir-panel');
+const stampBtn=`<button type="button" class="sc-btn" data-replay>Stampa di nuovo</button>`;
+const note=`<p class="sc-note">Dati finti per la prova. Dove manca il dato il verdetto è «non verificabile», mai «assente».</p>`;
+secs[0].innerHTML=`<div class="s1"><div class="sc-stage"><div class="slit"></div><div class="slot"><div class="rc go">
+ <div class="c cap">Gnam · scheda prodotto</div><div class="c"><small>n. 0042 · 24/11/2026</small></div>
+ <div class="dash"></div>
+ <h3>Biscotti integrali all'avena</h3><small>Biscottificio Esempio · 250 g</small>
+ <div class="dash"></div>
+ <div class="cap">Valori per 100 g</div>
+ <div class="row"><span>Energia</span><i></i><b>430 kcal</b></div>
+ <div class="row"><span>Grassi</span><i></i><b>16 g</b></div>
+ <div class="row sub"><span>di cui saturi</span><i></i><span>6,5 g</span></div>
+ <div class="row"><span>Carboidrati</span><i></i><b>64 g</b></div>
+ <div class="row sub"><span>di cui zuccheri</span><i></i><span>21 g</span></div>
+ <div class="row"><span>Fibre</span><i></i><b>5 g</b></div>
+ <div class="row"><span>Proteine</span><i></i><b>7 g</b></div>
+ <div class="row"><span>Sale</span><i></i><b>0,8 g</b></div>
+ <div class="dash"></div>
+ <div class="cap">I tuoi allergeni</div>
+ <div class="row"><span>Glutine</span><i></i><span class="yes">CONTIENE</span></div>
+ <div class="row"><span>Arachidi</span><i></i><span class="nv">NON VERIFICABILE</span></div>
+ <small style="margin-top:4px">Per le arachidi non ci sono dati: non posso dire che manchino.</small>
+ <div class="dash"></div>
+ <small>Fonti: Open Food Facts · linee guida CREA 2018 [3]</small>
+ <div class="bar"></div><div class="c" style="margin-top:6px"><small>Grazie per aver chiesto a Gnam</small></div>
+ <div class="edge"></div></div></div></div>${stampBtn}${note}</div>`;
+secs[1].innerHTML=`<div class="s2"><div class="sc-stage"><div class="slit"></div><div class="slot"><div class="rc">
+ <div class="cap">Gnam · cassa n. 1</div><small>24/11/2026 · ore 12:41</small>
+ <div class="dash"></div>
+ <h3>Biscotti integrali<br>all'avena</h3><small>Biscottificio Esempio · 250 g</small>
+ <div class="stamp">Contiene<br>glutine</div>
+ <div class="dash" style="margin-top:46px"></div>
+ <div class="cap" style="margin-bottom:6px">Per 100 g</div>
+ <div class="grid"><div><b>430</b><span>kcal</span></div><div><b>16 g</b><span>grassi</span></div><div><b>21 g</b><span>zuccheri</span></div><div><b>0,8 g</b><span>sale</span></div><div><b>64 g</b><span>carbo</span></div><div><b>6,5 g</b><span>saturi</span></div><div><b>5 g</b><span>fibre</span></div><div><b>7 g</b><span>proteine</span></div></div>
+ <div class="dash"></div>
+ <div class="cap" style="margin-bottom:4px">Tuoi allergeni</div>
+ <div class="chk"><span class="box">✕</span><span>Glutine: contiene</span></div>
+ <div class="chk"><span class="box">?</span><span>Arachidi: non verificabile</span></div>
+ <div class="dash"></div>
+ <div class="c"><small>Fonte: Open Food Facts</small></div><div class="bar"></div>
+ <div class="edge"></div></div></div></div>${stampBtn}${note}</div>`;
+secs[2].innerHTML=`<div class="s3"><div class="sc-stage"><div class="slot"><div class="rc">
+ <div class="c cap ty" style="--i:0">Gnam · confronto prodotti</div>
+ <div class="c ty" style="--i:1"><small>24/11/2026 · per 100 g</small></div>
+ <div class="dash"></div>
+ <div class="tab ty" style="--i:2;display:grid"><span class="h">Voce</span><span class="h n">A · Avena</span><span class="h n">B · Segale</span></div>
+ <div class="tab ty" style="--i:3"><span>Energia</span><span class="n">430 kcal</span><span class="n win">395 kcal</span></div>
+ <div class="tab ty" style="--i:4"><span>Zuccheri</span><span class="n">21 g</span><span class="n win">9 g</span></div>
+ <div class="tab ty" style="--i:5"><span>Sale</span><span class="n win">0,8 g</span><span class="n">1,1 g</span></div>
+ <div class="tab ty" style="--i:6"><span>Fibre</span><span class="n">5 g</span><span class="n win">9 g</span></div>
+ <div class="dash"></div>
+ <div class="tab ty" style="--i:7"><span>Glutine</span><span class="n"><span class="yes">SI</span></span><span class="n"><span class="yes">SI</span></span></div>
+ <div class="tab ty" style="--i:8"><span>Arachidi</span><span class="n"><span class="nv">N.V.</span></span><span class="n"><span class="nv">N.V.</span></span></div>
+ <div class="tot ty" style="--i:9"><span>Meglio per te</span><span>B · Segale</span></div>
+ <small class="ty" style="--i:10;margin-top:6px">N.V. = non verificabile: dato mancante.</small>
+ <div class="bar"></div>
+ <div class="edge"></div></div></div>${stampBtn}${note}</div></div>`;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-replay]'); if(!b) return;
+  const p=b.closest('.dir-panel'); const els=p.querySelectorAll('.rc,.stamp,.ty');
+  els.forEach(x=>{x.style.animation='none'}); void p.offsetWidth; els.forEach(x=>{x.style.animation=''});
+});
+})();
+</script>
+
+</div>
+  </main>
+</div>
+
+<script>
+// ── Scocca generica: chip auto-costruiti dai pannelli, uno visibile alla volta ──
+(function(){
+  const panelsBox = document.getElementById('panels');
+  const panels = [...panelsBox.querySelectorAll('.dir-panel')];
+  const chips = document.getElementById('chips');
+
+  // Disegna la chrome (barra nome+mood, riga "perché") dentro ogni pannello dai data-*
+  panels.forEach(p=>{
+    const inner = p.innerHTML;
+    const role = p.dataset.role || '';
+    const tag = role ? `<span class="dir-tag" data-role="${role}">${role}</span>` : `<span class="dir-tag">Direzione</span>`;
+    p.innerHTML = `
+      <div class="dir-card">
+        <div class="dir-head">
+          <div>
+            <div class="dir-name">${p.dataset.name||'Direzione'}</div>
+            <div class="dir-mood">${p.dataset.mood||''}</div>
+          </div>${tag}
+        </div>
+        <div class="dir-body">${inner}</div>
+        ${p.dataset.why ? `<div class="dir-why">✶&nbsp;<span><b>Perché:</b> ${p.dataset.why}</span></div>` : ``}
+      </div>`;
+  });
+
+  function show(i){
+    panels.forEach((p,j)=>p.toggleAttribute('hidden', j!==i));
+    [...chips.children].forEach((c,j)=>c.setAttribute('aria-pressed', j===i));
+  }
+
+  panels.forEach((p,i)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.setAttribute('role','tab');
+    b.setAttribute('aria-pressed', i===0 ? 'true':'false');
+    b.innerHTML = `<span class="swatch"></span>${p.dataset.name || ('Direzione '+(i+1))}`;
+    b.addEventListener('click', ()=>show(i));
+    chips.appendChild(b);
+  });
+
+  show(0);
+
+  // Esempio di interazione "viva ma leggera" con dato finto in localStorage.
+  // (La skill può riusare lo stesso pattern data-save nei pannelli reali.)
+  document.addEventListener('click', e=>{
+    const btn = e.target.closest('[data-save]');
+    if(!btn) return;
+    const on = btn.dataset.on === '1';
+    btn.dataset.on = on ? '0':'1';
+    btn.textContent = on ? 'Salva' : 'Salvato ✓';
+    try{ localStorage.setItem('mockup-demo-saved', on ? '0':'1'); }catch(_){}
+  });
+})();
+</script>
+</body>
+</html>
