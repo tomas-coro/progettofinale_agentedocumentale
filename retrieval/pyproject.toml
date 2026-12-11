@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "retrieval"
+version = "0.1.0"
+description = "Recupero documentale sulle Linee guida CREA 2018: ingestion, indice Chroma, ricerca"
+requires-python = ">=3.12"
+dependencies = ["pymupdf==2.2", "chromadb==1.5.9", "fastembed==0.9.1"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["retrieval"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,62 @@
+[
+  {
+    "testo": "[PROVA] Mantenere un peso adeguato richiede di bilanciare l'alimentazione con l'attività fisica quotidiana: camminare, fare le scale e muoversi ogni giorno aiuta a consumare l'energia introdotta con il cibo.",
+    "direttiva": 1, "titolo_direttiva": "Controlla il peso e mantieniti sempre attivo",
+    "sezione": "Peso e attività fisica", "pagina": 12
+  },
+  {
+    "testo": "[PROVA] Frutta e verdura andrebbero consumate più volte al giorno, variando colori e tipi: forniscono fibra, vitamine e minerali con poche calorie e rendono più sana l'alimentazione.",
+    "direttiva": 2, "titolo_direttiva": "Più frutta e verdura",
+    "sezione": "Porzioni giornaliere", "pagina": 30
+  },
+  {
+    "testo": "[PROVA] Per la merenda o lo spuntino è preferibile scegliere un frutto fresco di stagione invece di snack confezionati ricchi di zuccheri e grassi.",
+    "direttiva": 2, "titolo_direttiva": "Più frutta e verdura",
+    "sezione": "Spuntini", "pagina": 34
+  },
+  {
+    "testo": "[PROVA] I cereali integrali, come pane, pasta e fiocchi integrali, apportano più fibra dei cereali raffinati; i legumi andrebbero portati in tavola più volte alla settimana.",
+    "direttiva": 3, "titolo_direttiva": "Più cereali integrali e legumi",
+    "sezione": "Cereali per la colazione", "pagina": 46
+  },
+  {
+    "testo": "[PROVA] L'acqua è la bevanda da preferire durante la giornata; è bene bere spesso, anche senza sentire sete, in particolare bambini e anziani.",
+    "direttiva": 4, "titolo_direttiva": "Bevi ogni giorno acqua in abbondanza",
+    "sezione": "Idratazione", "pagina": 58
+  },
+  {
+    "testo": "[PROVA] Tra i grassi è meglio preferire quelli di origine vegetale, come l'olio extravergine di oliva, e limitare burro, panna e prodotti da forno ricchi di grassi saturi.",
+    "direttiva": 5, "titolo_direttiva": "Grassi: scegli quali e limita la quantità",
+    "sezione": "Tipi di grassi", "pagina": 70
+  },
+  {
+    "testo": "[PROVA] Dolci, biscotti e merendine vanno consumati con moderazione: è consigliabile ridurne la frequenza e le porzioni, riservandoli alle occasioni e non al consumo quotidiano.",
+    "direttiva": 6, "titolo_direttiva": "Zuccheri, dolci e bevande zuccherate: meno è meglio",
+    "sezione": "Dolci", "pagina": 84
+  },
+  {
+    "testo": "[PROVA] Le bevande zuccherate e i succhi con zuccheri aggiunti apportano molte calorie senza saziare: è meglio limitarle e sostituirle con acqua.",
+    "direttiva": 6, "titolo_direttiva": "Zuccheri, dolci e bevande zuccherate: meno è meglio",
+    "sezione": "Bevande zuccherate", "pagina": 88
+  },
+  {
+    "testo": "[PROVA] Ridurre il sale aggiunto in cucina e a tavola e controllare l'etichetta dei prodotti confezionati, come cereali per la colazione, snack salati e salumi, aiuta a limitarne il consumo.",
+    "direttiva": 7, "titolo_direttiva": "Il sale? Meglio meno",
+    "sezione": "Sale nei prodotti confezionati", "pagina": 98
+  },
+  {
+    "testo": "[PROVA] Un'alimentazione varia, che alterna ogni giorno alimenti diversi tra i vari gruppi, è il modo più semplice per assumere tutti i nutrienti necessari.",
+    "direttiva": 9, "titolo_direttiva": "Varia spesso le tue scelte a tavola",
+    "sezione": "Varietà degli alimenti", "pagina": 118
+  },
+  {
+    "testo": "[PROVA] Conservare correttamente gli alimenti, rispettare la catena del freddo e leggere la data di scadenza sull'etichetta riduce i rischi per la salute.",
+    "direttiva": 12, "titolo_direttiva": "La sicurezza degli alimenti dipende anche da te",
+    "sezione": "Conservazione", "pagina": 150
+  },
+  {
+    "testo": "[PROVA] Un'alimentazione sostenibile privilegia alimenti di origine vegetale, prodotti di stagione e riduce gli sprechi, con benefici per la salute e per l'ambiente.",
+    "direttiva": 13, "titolo_direttiva": "Sostenibilità delle diete: tutti possiamo fare qualcosa",
+    "sezione": "Diete sostenibili", "pagina": 162
+  }
+]
