@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_icone.html" import icona %}
+{% from "_mascotte.html" import mascotte %}
+{% block titolo %}{{ corrente.titolo if corrente and corrente.titolo else "Gnam" }}{% endblock %}
+{% block corpo %}
+<div class="app" id="app" data-drawer="closed" data-conv="{{ corrente.id if corrente else '' }}">
+  <aside class="side" id="menu" aria-label="Menu delle conversazioni">
+    <div class="side-top">
+      <div class="brand-riga">
+        <a class="brand" href="/" aria-label="Gnam!, nuova chat"><i class="logo" aria-hidden="true"></i><span class="nome-app" id="nome-app">Gnam!</span></a>
+        <button class="lente" type="button" id="apri-cerca" aria-label="Cerca nelle conversazioni (Ctrl K)" aria-haspopup="dialog" title="Cerca (Ctrl K)">{{ icona('lente') }}</button>
+      </div>
+      <a class="nuova-chat" href="/"{% if not corrente %} aria-current="page"{% endif %}>{{ icona('nuova') }}Nuova chat</a>
+    </div>
+    {% with corrente_id = corrente.id if corrente else None %}{% include "_elenco.html" %}{% endwith %}
+    <button class="cest-apri vista-elenco" type="button" id="apri-cestino" aria-label="Apri il cestino, {{ n_cestino }} conversazioni">{{ icona('cestino') }}Cestino<span class="n" id="n-cestino">{{ n_cestino }}</span></button>
+    <section class="cestino" id="cestino" aria-label="Cestino">
+      <div class="cest-testa">
+        <button class="ic" type="button" id="chiudi-cestino" aria-label="Torna alle conversazioni">{{ icona('indietro') }}</button>
+        <b>Cestino</b>
+      </div>
+      <p class="cest-nota">Le conversazioni eliminate restano qui per 30 giorni, poi spariscono per sempre.</p>
+      <div class="cest-corpo" id="cestino-lista"></div>
+    </section>
+    <div class="side-foot">
+      <div class="stato" hx-get="/stato" hx-trigger="load, every 30s" hx-swap="innerHTML" role="status" aria-live="polite"></div>
+      <button class="ic" type="button" id="tema" aria-label="Cambia tema">{{ icona('luna') }}</button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <div class="ov-cerca" id="ov-cerca" hidden>
+    <div class="pal" role="dialog" aria-modal="true" aria-label="Cerca nelle conversazioni">
+      <div class="pal-campo">
+        {{ icona('lente') }}
+        <input type="text" id="q-cerca" placeholder="Cerca nei titoli e nei messaggi" aria-label="Cerca nelle conversazioni" autocomplete="off" spellcheck="false" maxlength="100" role="combobox" aria-expanded="false" aria-controls="cerca-risultati">
+        <button class="ic" type="button" id="chiudi-cerca" aria-label="Chiudi la ricerca">{{ icona('x') }}</button>
+      </div>
+      <div class="pal-corpo" id="cerca-risultati" role="status" aria-live="polite"></div>
+      <div class="pal-tasti" aria-hidden="true"><span><kbd>↑</kbd> <kbd>↓</kbd> scorri</span><span><kbd>Invio</kbd> apri</span><span><kbd>Esc</kbd> chiudi</span></div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="menu-cv" id="menu-cv" role="menu" aria-label="Azioni conversazione" hidden>
+    <button type="button" role="menuitem" data-voce="fissa"><span data-ico="fissa">{{ icona('puntina') }}</span><span data-ico="togli" hidden>{{ icona('puntina_off') }}</span><span class="et">Fissa</span><kbd>P</kbd></button>
+    <button type="button" role="menuitem" data-voce="su" hidden>{{ icona('su') }}<span class="et">Sposta su</span></button>
+    <button type="button" role="menuitem" data-voce="giu" hidden>{{ icona('giu') }}<span class="et">Sposta giù</span></button>
+    <button type="button" role="menuitem" data-voce="rinomina">{{ icona('matita') }}<span class="et">Rinomina</span><kbd>R</kbd></button>
+    <button type="button" role="menuitem" data-voce="elimina" class="pericolo">{{ icona('cestino') }}<span class="et">Elimina</span><kbd>Canc</kbd></button>
+  </div>
+
+  <main class="main" id="principale"{% if not messaggi %} data-vuoto{% endif %}>
+    <header class="mh">
+      <button class="ic burger" type="button" id="apri-menu" aria-label="Apri il menu" aria-controls="menu">{{ icona('menu') }}</button>
+      <h2>{{ corrente.titolo if corrente and corrente.titolo else "Nuova chat" }}</h2>
+      <span class="slot" id="slot">{{ mascotte("hap", "md") }}</span>
+      <a class="ic plus" href="/" aria-label="Nuova chat">{{ icona('nuova') }}</a>
+    </header>
+    <div class="ricorda-box" id="ricorda-box" data-elenco='{{ ALLERGENI_MENU | tojson }}'>{% if allergeni_utente or messaggi %}{% include "_ricorda.html" %}{% endif %}</div>
+    <div class="carica" id="carica" hidden role="status">{{ mascotte("chew", "md") }}<span>Gnam rilegge la chat</span></div>
+
+    <div class="msgs" id="msgs" role="log" aria-label="Conversazione" aria-live="off">
+      {% for m in messaggi %}{% include "_messaggio.html" %}{% endfor %}
+      {% if not messaggi %}
+      <div class="empty" id="vuoto">
+        <button type="button" class="gnam-tocca" id="gnam-tocca" aria-label="Saluta Gnam">{{ mascotte("rest", "xl") }}</button>
+        <span class="saluto" id="saluto">Ciao!</span>
+        <b>Cosa vuoi sapere sulla spesa?</b>
+      </div>
+      {% endif %}
+    </div>
+
+    <form class="comp" id="comp" autocomplete="off">
+      <div class="box">
+        <textarea id="testo" name="messaggio" rows="1" maxlength="4000" placeholder="Scrivi una domanda su prodotti, allergeni, linee guida" aria-label="Messaggio" required></textarea>
+        <button class="send" type="submit" id="invia" aria-label="Invia">{{ icona('invia_su') }}</button>
+      </div>
+    </form>
+    {% if not messaggi %}
+    <section class="idee" id="idee" aria-label="Idee per iniziare">
+      <div class="idee-lista" id="idee-lista">
+        {% for e in esempi %}<button type="button" class="idea" data-tipo="{{ e.tipo }}" data-testo="{{ e.domanda }}"><span class="ico">{{ icona(e.tipo) }}</span><small>{{ ETICHETTE_IDEE[e.tipo] }}</small><span class="tt">{{ e.titolo }}</span></button>{% endfor %}
+      </div>
+      <button class="altre" type="button" id="altre-idee">{{ icona('rinfresca') }}Altre idee</button>
+    </section>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}

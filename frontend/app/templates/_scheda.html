@@ -1,0 +1,39 @@
+{% from "_icone.html" import icona %}
+{% set v = s | verdetto(allergeni_utente) %}
+{% if v %}
+<div class="stamp {{ v.classe }}" role="status">
+  <span class="vi">{{ icona({'presente': 'x', 'tracce': 'avviso', 'assente': 'ok', 'nv': 'domanda'}[v.classe]) }}</span>
+  <b>{{ v.titolo }}</b>
+  <small>{{ v.dettaglio }}</small>
+</div>
+{% endif %}
+<section class="scheda" aria-label="Scheda prodotto: {{ s.nome }}">
+  <header>
+    <div><b>{{ s.nome }}</b>{% if s.marca %}<span class="marca">{{ s.marca }}</span>{% endif %}</div>
+    {% set nutriscore = (s.nutriscore or "") | upper %}
+    {% if nutriscore in ["A", "B", "C", "D", "E"] %}
+    <span class="ns" role="img" aria-label="Nutri-Score {{ nutriscore }}">
+      {% for l in ["A", "B", "C", "D", "E"] %}<span class="{{ l }}{% if l == nutriscore %} on{% endif %}">{{ l }}</span>{% endfor %}
+    </span>
+    {% else %}
+    <span class="ns-nd">Nutri-Score non disponibile</span>
+    {% endif %}
+  </header>
+  {% set righe = s.valori_100g | righe_100g %}
+  {% if righe %}
+  <p class="per100">Valori per 100 g</p>
+  <dl class="valori">
+    {% for etichetta, valore, unita in righe %}
+    <div><dt>{{ etichetta }}</dt><dd>{{ valore }}{% if unita %} {{ unita }}{% endif %}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+  {% if s.allergeni %}
+  <ul class="allergeni">
+    {% for a in s.allergeni %}
+    {% set testo, classe = a.esito | esito_allergene %}
+    <li><span class="al {{ classe }}">{{ icona({'presente': 'x', 'tracce': 'avviso', 'assente': 'ok', 'nv': 'domanda'}[classe]) }}{{ a.allergene | nome_allergene | capitalize }}: {{ testo }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>

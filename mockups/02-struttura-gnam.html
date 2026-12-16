@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!--
+  viewer-template.html · scocca del visualizzatore di direzioni (skill `mockup`)
+  ─────────────────────────────────────────────────────────────────────────────
+  SCOCCA FISSA, CONTENUTO VARIABILE.
+  La skill sostituisce SOLO il contenuto di <div id="panels"> con i 3/4 pannelli
+  reali. Ogni direzione è un <section class="dir-panel" data-name data-mood data-why>
+  che contiene SOLO il design di anteprima: la barra-titolo (nome+mood) e la riga
+  "perché" sono disegnate automaticamente dallo script qui sotto.
+  I chip in #chips sono generati automaticamente, uno per pannello.
+  NON modificare la scocca o lo script: cambia solo #panels (e <title>).
+-->
+<title>Gnam · struttura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;1,6..96,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14171e; --ink-2:#1b1f28; --ink-3:#232936;
+    --line:#323a4a; --bone:#e9e4d8; --bone-dim:#a39e93;
+    --brass:#e0a96d; --brass-deep:#b9824a; --ok:#7fb59a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(1200px 600px at 80% -10%, #1d2230 0, transparent 60%), var(--ink);
+    color:var(--bone); font-family:"Hanken Grotesk",sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.035;z-index:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .wrap{position:relative;z-index:1;max-width:1040px;margin:0 auto;padding:24px 18px 64px}
+
+  header.top{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:18px}
+  .eyebrow{font-size:.7rem;letter-spacing:.28em;text-transform:uppercase;color:var(--brass);font-weight:700}
+  h1{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:clamp(1.4rem,4vw,2rem);margin:.35rem 0 0;letter-spacing:-.015em}
+  .lead{color:var(--bone-dim);font-size:.9rem;margin:.45rem 0 0;max-width:52ch}
+
+  /* chip bar */
+  #chips{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}
+  #chips button{
+    font:inherit;font-weight:600;font-size:.84rem;color:var(--bone-dim);
+    background:var(--ink-2);border:1px solid var(--line);border-radius:11px;
+    padding:10px 15px;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:8px;
+    transition:color .15s ease, background .15s ease, border-color .15s ease;
+  }
+  #chips button:hover{color:var(--bone)}
+  #chips button[aria-pressed="true"]{border-color:var(--brass);color:var(--bone);background:var(--ink-3)}
+  #chips button .swatch{width:11px;height:11px;border-radius:4px;background:var(--brass);flex:none}
+
+  /* palco */
+  #stage{position:relative}
+  .dir-panel[hidden]{display:none}
+  .dir-panel{animation:fade .28s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .dir-card{background:var(--ink-2);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .dir-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid var(--line)}
+  .dir-name{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:1.1rem;line-height:1.15}
+  .dir-mood{font-size:.74rem;color:var(--bone-dim);margin-top:2px}
+  .dir-tag{font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700;padding:5px 9px;border-radius:99px;white-space:nowrap;background:var(--ink-3);color:var(--bone-dim);border:1px solid var(--line)}
+  .dir-tag[data-role="Attuale"]{background:rgba(224,169,109,.16);color:var(--brass);border-color:var(--brass-deep)}
+  .dir-tag[data-role="Variante +"]{background:rgba(127,181,154,.14);color:var(--ok);border-color:#3f5a4f}
+  .dir-body{padding:20px 18px}
+  .dir-why{display:flex;gap:9px;align-items:flex-start;padding:13px 18px;border-top:1px solid var(--line);background:rgba(255,255,255,.015);font-size:.82rem;color:var(--bone-dim)}
+  .dir-why b{color:var(--bone);font-weight:600}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+
+  /* ───────── stili di esempio dei pannelli (la skill li sostituisce) ───────── */
+  .demo-nav{display:flex;gap:8px;align-items:center;font-size:.7rem;color:var(--bone-dim);margin-bottom:14px}
+  .demo-dot{width:8px;height:8px;border-radius:99px;background:var(--line)}
+  .demo-h{margin:0 0 8px;line-height:1.05}
+  .demo-p{margin:0 0 16px;font-size:.86rem;color:var(--bone-dim)}
+  .demo-btn{font:inherit;font-weight:700;font-size:.82rem;border:0;border-radius:9px;padding:11px 16px;min-height:44px;cursor:pointer;transition:transform .12s ease, filter .12s ease}
+  .demo-btn:hover{transform:translateY(-2px);filter:brightness(1.07)}
+  .t-edit .demo-h{font-family:"Bodoni Moda",serif;font-weight:500;font-size:1.7rem;color:#f1ece1}
+  .t-edit .demo-btn{background:#e9e4d8;color:#181818}
+  .t-retro{background:linear-gradient(180deg,#241a12,#1b1f28);margin:-20px -18px;padding:20px 18px;border-radius:0}
+  .t-retro .demo-h{font-family:"Bodoni Moda",serif;font-style:italic;font-weight:500;font-size:1.7rem;color:#f0c98a}
+  .t-retro .demo-btn{background:#d98b3f;color:#1a1206}
+  .t-tech .demo-h{font-family:"Hanken Grotesk";font-weight:700;letter-spacing:-.02em;font-size:1.6rem;color:#dfe7f2}
+  .t-tech .demo-btn{background:#5b7fb0;color:#0c1118}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="eyebrow">Direzioni a confronto</div>
+    <h1 id="mockTitle">Gnam: struttura dell'interfaccia</h1>
+    <p class="lead">Tocca un nome in alto per cambiare direzione. Ogni tile mostra l'estetica, un'interazione viva e il <b>perché</b>.</p>
+  </header>
+
+  <nav id="chips" role="tablist" aria-label="Direzioni"></nav>
+
+  <main id="stage">
+    <div id="panels">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Hedvig+Letters+Serif&family=Archivo:wght@400;600;700&family=Young+Serif&family=Libre+Franklin:wght@400;600;700&family=Spectral:wght@400;600&family=Gloock&family=Fredoka:wght@500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+.gx-wrap{display:grid;gap:10px}
+.gx-top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.gx-hint{margin:0;font-size:.8rem;color:var(--bone-dim);max-width:60ch}
+.gx-hint b{color:var(--bone)}
+.gx-bar{display:flex;gap:6px}
+.gx-bar button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--ink-3);color:var(--bone-dim);font:600 .8rem "Hanken Grotesk",sans-serif;cursor:pointer}
+.gx-bar button[aria-pressed="true"]{border-color:var(--brass);color:var(--bone)}
+.gx-stage{display:flex;justify-content:center;background:repeating-linear-gradient(45deg,transparent 0 10px,rgba(255,255,255,.015) 10px 20px);border-radius:12px;padding:10px}
+
+.gx{--c-contiene:#b3261e;--b-contiene:#fbe3df;--c-tracce:#8a5300;--b-tracce:#fdefcc;--c-assente:#1b6e36;--b-assente:#dff0de;--c-nv:#4d5963;--b-nv:#eceff1;
+  --g-mono:"IBM Plex Mono",ui-monospace,monospace;
+  container-type:inline-size;width:100%;max-width:100%;height:660px;border:1px solid var(--g-line);border-radius:16px;overflow:hidden;position:relative;
+  background:var(--g-bg);color:var(--g-ink);font-family:var(--g-font),sans-serif;font-size:14px;line-height:1.5;transition:width .25s ease}
+.gx[data-view="mobile"]{width:390px;height:740px}
+.gx *{box-sizing:border-box}
+:where(.gx) button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0;text-align:left}
+.gx input{font:inherit;color:inherit}
+.gx svg.ic{width:14px;height:14px;flex:none}
+.gx .mascot{width:34px;height:32px;color:var(--g-acc);--face:var(--g-acc-ink)}
+.gx .wm{font-family:"Fredoka",sans-serif;font-weight:600;font-size:1.5rem;letter-spacing:.01em;color:var(--g-ink);line-height:1}
+.gx .brand{display:flex;gap:8px;align-items:center}
+.gx-in{height:100%;display:grid;min-height:0}
+.gx-in>*{min-height:0}
+.only-m{display:none}
+.pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.scroll{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
+.hdr{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--g-line)}
+.gx-title{font-family:var(--g-disp);font-size:1.05rem;line-height:1.2;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.btn-new{min-height:44px;width:100%;border-radius:10px;background:var(--g-acc);color:var(--g-acc-ink)!important;font-weight:700;text-align:center!important;padding:0 12px;transition:filter .15s,transform .15s}
+.btn-new:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.ci{display:grid;gap:1px;width:100%;padding:9px 12px;min-height:44px;border-radius:10px;border:1px solid transparent;transition:background .15s}
+.ci:hover{background:var(--g-soft)}
+.ci.on{background:var(--g-soft);border-color:var(--g-acc)}
+.ci .t{font-weight:600;font-size:.86rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ci .d{font-size:.72rem;color:var(--g-dim)}
+.glabel{font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--g-dim);font-weight:700;padding:10px 12px 4px}
+
+.m{display:flex;gap:10px;max-width:100%}
+.m-u{justify-content:flex-end}
+.m .av{flex:none}
+.m .bub{min-width:0}
+.m .who{display:none}
+.m p{margin:0 0 8px}
+.m p:last-child{margin-bottom:0}
+.lk{color:var(--g-acc);font-weight:700;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;cursor:pointer;padding:0;display:inline;min-height:0}
+.cit{display:inline-block;font:600 .72rem var(--g-mono);padding:1px 6px;border-radius:6px;background:var(--g-soft);color:var(--g-acc);cursor:pointer}
+.dots{display:inline-flex;gap:4px;margin-right:8px}
+.dots i{width:6px;height:6px;border-radius:99px;background:var(--g-dim);animation:gxd 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes gxd{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+@keyframes gxb{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px) rotate(-4deg)}}
+.gx[data-busy] .mascot{animation:gxb .9s infinite}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;position:relative}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:99px;background:var(--g-soft);border:1px solid var(--g-acc);font-size:.78rem;font-weight:600}
+.chip button{position:relative;width:24px;height:24px;border-radius:99px;display:grid;place-items:center;font-size:1rem;line-height:1;text-align:center}
+.chip button::after{content:"";position:absolute;inset:-10px}
+.chip button:hover{background:var(--g-acc);color:var(--g-acc-ink)}
+.chip.add{padding:3px 10px;border-style:dashed;background:transparent;min-height:30px;position:relative}
+.chip.add::after{content:"";position:absolute;inset:-7px 0}
+.chip.add:hover{background:var(--g-soft)}
+.menu{position:absolute;bottom:calc(100% + 6px);left:0;z-index:5;background:var(--g-sur);border:1px solid var(--g-line);border-radius:12px;padding:6px;display:grid;gap:2px;min-width:170px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.menu button{min-height:44px;padding:0 12px;border-radius:8px;font-weight:600;font-size:.84rem;display:flex;align-items:center}
+.menu button:hover{background:var(--g-soft)}
+.menu .none{padding:10px 12px;color:var(--g-dim);font-size:.8rem}
+.chips .lab{font-size:.72rem;color:var(--g-dim);font-weight:700;letter-spacing:.04em;margin-right:2px}
+
+.comp{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--g-line);align-items:center;background:var(--g-sur)}
+.comp input{flex:1;min-width:0;min-height:44px;border-radius:10px;border:1px solid var(--g-line);background:var(--g-bg);padding:0 12px}
+.comp input:focus{outline:2px solid var(--g-acc);outline-offset:1px}
+.comp .go{min-height:44px;padding:0 18px;border-radius:10px;background:var(--g-acc);color:var(--g-acc-ink)!important;font-weight:700;text-align:center}
+.gx[data-busy] .comp .go,.gx[data-busy] .comp input{opacity:.5;pointer-events:none}
+
+.pc{background:var(--g-sur);border:1px solid var(--g-line);border-radius:12px;padding:12px;display:grid;gap:9px;transition:box-shadow .2s,border-color .2s}
+.pc.focus{border-color:var(--g-acc);box-shadow:0 0 0 3px var(--g-soft),0 0 0 4px var(--g-acc)}
+.pc h4{margin:0;font-family:var(--g-disp);font-size:1rem;line-height:1.2}
+.pc .mk{font-size:.74rem;color:var(--g-dim)}
+.pc .rowh{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.nv{display:flex;gap:10px;flex-wrap:wrap;font:.74rem var(--g-mono);color:var(--g-dim)}
+.nv b{color:var(--g-ink);font-weight:600}
+.als{display:flex;flex-wrap:wrap;gap:5px}
+.al{display:inline-flex;gap:5px;align-items:center;padding:3px 8px;border-radius:8px;font-size:.74rem;font-weight:600;line-height:1.3}
+.al-contiene{color:var(--c-contiene);background:var(--b-contiene)}
+.al-tracce{color:var(--c-tracce);background:var(--b-tracce)}
+.al-assente{color:var(--c-assente);background:var(--b-assente)}
+.al-nv{color:var(--c-nv);background:var(--b-nv);border:1px dashed currentColor}
+.ex{font-size:.64rem;color:var(--g-dim);letter-spacing:.06em;text-transform:uppercase}
+.ns{display:inline-flex;gap:2px;align-items:center;flex:none}
+.ns i{font:700 .66rem var(--g-mono);font-style:normal;width:19px;height:21px;display:grid;place-items:center;border-radius:5px;background:var(--bg-n);color:var(--tx-n,#fff);opacity:.4}
+.ns i.on{opacity:1;width:30px;height:32px;font-size:1rem;box-shadow:0 0 0 2px var(--g-sur),0 0 0 3px var(--g-ink)}
+.ns .nA{--bg-n:#1f7a3a}.ns .nB{--bg-n:#6aa832}.ns .nC{--bg-n:#f2c200;--tx-n:#1a1a1a}.ns .nD{--bg-n:#ef8a00;--tx-n:#1a1a1a}.ns .nE{--bg-n:#d6392b}
+.fonte{display:grid;gap:2px;padding:9px 11px;border:1px solid var(--g-line);border-radius:10px;background:var(--g-sur);font-size:.78rem;transition:box-shadow .2s,border-color .2s}
+.fonte.focus{border-color:var(--g-acc);box-shadow:0 0 0 3px var(--g-soft),0 0 0 4px var(--g-acc)}
+.fonte b{font:600 .72rem var(--g-mono);color:var(--g-acc)}
+.fonte span{color:var(--g-dim)}
+.tl{display:grid;gap:4px;font:.76rem var(--g-mono)}
+.tl div{display:flex;gap:8px;padding:7px 10px;border:1px dashed var(--g-line);border-radius:8px;justify-content:space-between}
+.tl .okk{color:var(--c-assente)}
+details.tools{border:1px dashed var(--g-line);border-radius:10px;padding:0 10px;margin-top:6px}
+details.tools summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:.78rem;color:var(--g-dim);font-weight:600}
+details.tools .tl{padding-bottom:10px}
+.sec{font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--g-dim);font-weight:700;margin:2px 0 8px}
+.dis-hint{font-size:.7rem;color:var(--g-dim);margin-top:6px}
+
+.profilo .menu,.prof .menu{bottom:auto;top:calc(100% + 6px)}
+.profilo,.prof{position:relative;z-index:6}
+
+.gx :focus-visible{outline:2px solid var(--g-acc);outline-offset:2px}
+.d3 .l-list :focus-visible{outline-color:#fff}
+
+/* ===== D1 Quaderno con margine ===== */
+.gx.d1{--g-bg:#f6f3ea;--g-sur:#fffdf8;--g-ink:#1c2a20;--g-dim:#5b695f;--g-line:#dcd6c5;--g-acc:#2d6a3a;--g-acc-ink:#fff;--g-soft:#e3ecda;--g-font:"Sora";--g-disp:"Hedvig Letters Serif"}
+.d1 .gx-in{grid-template-columns:216px minmax(0,1fr) 270px}
+.d1 .l-list{border-right:1px solid var(--g-line);padding:14px 10px;display:flex;flex-direction:column;gap:10px;background:#efebde;overflow:auto}
+.d1 .l-list .brand{padding:0 4px 4px}
+.d1 .l-margin{border-left:1px solid var(--g-line);padding:14px;overflow:auto;display:flex;flex-direction:column;gap:14px;background:linear-gradient(var(--g-bg),var(--g-bg)),repeating-linear-gradient(transparent 0 27px,#e6e0cf 27px 28px)}
+.d1 .l-margin .ph{font-family:var(--g-disp);font-size:1rem}
+.d1 .m-u .bub{background:var(--g-acc);color:var(--g-acc-ink);padding:10px 14px;border-radius:14px 14px 3px 14px;max-width:84%}
+.d1 .m-g .bub{background:var(--g-sur);border:1px solid var(--g-line);padding:12px 14px;border-radius:3px 14px 14px 14px;max-width:92%}
+.d1 .chips-row{padding:8px 16px 0;background:var(--g-sur);border-top:1px solid var(--g-line)}
+.d1 .comp{border-top:0;padding-top:8px}
+.d1 .strip{display:none;gap:6px;overflow-x:auto;padding:8px 12px;border-bottom:1px solid var(--g-line);scrollbar-width:none}
+.d1 .strip .ci{width:auto;flex:none;max-width:210px;border-color:var(--g-line);background:var(--g-sur)}
+.d1 .strip .ci .d{display:none}
+.d1 .strip .ci .t{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d1 .strip .plus{flex:none;min-width:44px;min-height:44px;border-radius:10px;background:var(--g-acc);color:var(--g-acc-ink)!important;display:grid;place-items:center;font-weight:700;text-align:center}
+@container (max-width:860px){.d1 .gx-in{grid-template-columns:216px minmax(0,1fr)}.d1 .l-margin{display:none}.d1 .only-m{display:block}.d1 .only-m.grid{display:grid}}
+@container (max-width:640px){.d1 .gx-in{grid-template-columns:minmax(0,1fr)}.d1 .l-list{display:none}.d1 .strip{display:flex}}
+
+/* ===== D2 Plancia scura ===== */
+.gx.d2{--g-bg:#0e1d13;--g-sur:#162a1c;--g-ink:#eaf0dd;--g-dim:#9db3a0;--g-line:#2b4532;--g-acc:#a6d97f;--g-acc-ink:#0e1d13;--g-soft:#203b29;--g-font:"Archivo";--g-disp:"Young Serif";
+  --c-contiene:#ff9d90;--b-contiene:#3d1f1c;--c-tracce:#f4c75a;--b-tracce:#3a2f12;--c-assente:#96dc9b;--b-assente:#18401f;--c-nv:#bcc7ce;--b-nv:#26343c}
+.d2 .gx-in{grid-template-columns:240px minmax(0,1fr)}
+.d2 .l-list{border-right:1px solid var(--g-line);padding:14px 10px;display:flex;flex-direction:column;gap:8px;background:#0a160e;overflow:auto}
+.d2 .l-list .brand{padding:2px 4px 8px}
+.d2 .search{min-height:44px;border-radius:10px;border:1px solid var(--g-line);background:var(--g-bg);padding:0 12px;width:100%}
+.d2 .profilo{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--g-line);background:linear-gradient(90deg,var(--g-soft),transparent)}
+.d2 .profilo .txt{display:grid;gap:6px;flex:1;min-width:0}
+.d2 .profilo .lab{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--g-dim);font-weight:700}
+.d2 .chip{background:#27442f;border-color:var(--g-acc)}
+.d2 .m-u .bub{border:1px solid var(--g-acc);padding:10px 14px;border-radius:14px 14px 3px 14px;max-width:84%}
+.d2 .m-g .bub{background:var(--g-sur);border:1px solid var(--g-line);padding:12px 14px;border-radius:3px 14px 14px 14px;max-width:96%;overflow:hidden}
+.d2 .car{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -14px 6px;padding:2px 14px 8px;scrollbar-width:thin}
+.d2 .car .pc{flex:0 0 230px;scroll-snap-align:start;background:var(--g-bg)}
+.d2 .car-hint{font-size:.7rem;color:var(--g-dim);margin:0 0 6px}
+.d2 .fl{display:flex;flex-wrap:wrap;gap:6px}
+.d2 .bn{display:none}
+.d2 .back{display:none}
+@container (max-width:640px){
+ .d2 .gx-in{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+ .d2 .l-list{border-right:0;grid-row:1;grid-column:1}
+ .d2 .pane{grid-row:1;grid-column:1}
+ .d2[data-screen="chat"] .l-list{display:none}
+ .d2[data-screen="list"] .pane{display:none}
+ .d2 .bn{display:grid;grid-template-columns:1fr 1fr;grid-row:2;border-top:1px solid var(--g-line);background:#0a160e}
+ .d2 .bn button{min-height:52px;text-align:center;font-weight:700;color:var(--g-dim);display:flex;gap:8px;align-items:center;justify-content:center}
+ .d2 .bn button[aria-pressed="true"]{color:var(--g-acc);box-shadow:inset 0 2px 0 var(--g-acc)}
+ .d2 .bn i{font:700 .7rem var(--g-mono);font-style:normal;background:var(--g-acc);color:var(--g-acc-ink);border-radius:99px;padding:1px 7px}
+ .d2 .car .pc{flex-basis:78%}
+}
+
+/* ===== D3 Fumetto a fasce ===== */
+.gx.d3{--g-bg:#fffdf6;--g-sur:#ffffff;--g-ink:#1d1f1a;--g-dim:#63665a;--g-line:#e5dfcc;--g-acc:#2d6a3a;--g-acc-ink:#fff;--g-soft:#e8f0df;--g-font:"Libre Franklin";--g-disp:"Spectral"}
+.d3 .gx-in{grid-template-columns:200px minmax(0,1fr)}
+.d3 .l-list{background:var(--g-acc);color:#fff;padding:14px 8px;display:flex;flex-direction:column;gap:6px;overflow:auto;--g-soft:rgba(255,255,255,.14);--g-dim:rgba(255,255,255,.7);--g-ink:#fff}
+.d3 .l-list .wm{color:#fff}
+.d3 .l-list .mascot{color:#fff;--face:var(--g-acc)}
+.d3 .l-list .btn-new{background:#fff;color:var(--g-acc)!important}
+.d3 .l-list .ci.on{border-color:#fff}
+.d3 .m{padding:14px 22px;gap:12px;align-items:flex-start;border-radius:0}
+.d3 .scroll{padding:0;gap:0}
+.d3 .m .who{display:block;font:700 .68rem var(--g-font);letter-spacing:.12em;text-transform:uppercase;color:var(--g-dim);margin-bottom:3px}
+.d3 .m-u{justify-content:flex-start}
+.d3 .m-g{background:var(--g-soft)}
+.d3 .m .bub{max-width:62ch;flex:1}
+.d3 .m-g .bub{font-family:var(--g-disp);font-size:1.02rem}
+.d3 .badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;font-family:var(--g-font)}
+.d3 .badges button{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--g-acc);color:var(--g-acc);font-weight:700;font-size:.78rem;transition:background .15s}
+.d3 .badges button:hover,.d3 .badges button[aria-pressed="true"]{background:var(--g-acc);color:#fff}
+.d3 .tray{height:0;overflow:hidden;background:var(--g-sur);border-top:0 solid var(--g-line);transition:height .3s ease}
+.d3[data-tray] .tray{height:46%;border-top-width:1px}
+.d3 .tray-in{height:100%;overflow:auto;padding:12px 16px 16px}
+.d3 .tp{display:none}
+.d3[data-tray="schede"] .tp[data-tp="schede"],.d3[data-tray="fonti"] .tp[data-tp="fonti"],.d3[data-tray="strumenti"] .tp[data-tp="strumenti"]{display:grid;gap:10px}
+.d3 .tp[data-tp="schede"]{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.d3 .tray-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.d3 .tray-top button{min-height:44px;padding:0 12px;font-weight:700;color:var(--g-dim)}
+.d3 .comp{flex-wrap:wrap}
+.d3 .comp .box{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--g-line);border-radius:12px;background:var(--g-bg);padding:5px 6px}
+.d3 .comp .box:focus-within{outline:2px solid var(--g-acc);outline-offset:1px}
+.d3 .comp .box input{flex:1;min-width:120px;border:0;background:none;min-height:44px;padding:0 6px;outline:none}
+.d3 .topbar{display:none}
+.d3 .sheet{display:none}
+@container (max-width:640px){
+ .d3 .gx-in{grid-template-columns:minmax(0,1fr)}
+ .d3 .l-list{display:none}
+ .d3 .topbar{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--g-line)}
+ .d3 .topbar .conv{flex:1;min-width:0;min-height:44px;border:1px solid var(--g-line);border-radius:10px;padding:0 12px;display:flex;align-items:center;gap:8px;justify-content:space-between;font-weight:700;font-size:.84rem}
+ .d3 .topbar .conv span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .d3 .topbar .conv i{font:700 .7rem var(--g-mono);font-style:normal;background:var(--g-acc);color:#fff;border-radius:99px;padding:1px 8px;flex:none}
+ .d3 .sheet{position:absolute;left:0;right:0;top:0;bottom:0;z-index:20;background:rgba(20,30,22,.45);display:none}
+ .d3[data-sheet="open"] .sheet{display:block}
+ .d3 .sheet .card{background:var(--g-sur);margin:0;padding:12px;border-radius:0 0 16px 16px;display:grid;gap:6px;max-height:80%;overflow:auto}
+ .d3[data-sheet="open"] .scroll{overflow:hidden}
+ .d3 .m{padding:14px 16px}
+ .d3 .comp .box input{min-width:90px}
+}
+
+.d3 .sheet .close{min-height:44px;font-weight:700;color:var(--g-dim);text-align:right}
+
+</style>
+<section class="dir-panel" data-name="Quaderno con margine" data-mood="carta avorio · tre colonne · alla taccuino con note a margine" data-why="Elenco, chat e dettagli hanno ciascuno un posto fisso: la risposta si legge senza che schede e fonti la interrompano." data-role=""><div data-mount="d1"></div></section>
+<section class="dir-panel" data-name="Plancia scura" data-mood="verde bosco di notte · profilo sempre in cima · alla app musicale con playlist a sinistra" data-why="Gli allergeni dichiarati sono sempre davanti: ogni risposta si legge con il tuo profilo in vista. Le schede scorrono con un gesto." data-role="" hidden><div data-mount="d2"></div></section>
+<section class="dir-panel" data-name="Fumetto a fasce" data-mood="bianco caldo + barra verde · fasce a tutta larghezza · come un libro illustrato" data-why="La chat prende tutto lo spazio e i dettagli salgono da un cassetto solo quando servono: pochi elementi alla volta." data-role="" hidden><div data-mount="d3"></div></section>
+<script>
+const LBL={contiene:'Contiene',tracce:'Tracce',assente:'Assente',nv:'Non verificabile'};
+const ICO={contiene:'i-x',tracce:'i-warn',assente:'i-ok',nv:'i-q'};
+const P=[
+ {id:'p1',nome:'Frollini Campagna',marca:'Marca di esempio',ns:'C',v:{kcal:452,gr:18,zu:24,sa:0.5},al:[['frutta a guscio','assente'],['glutine','contiene'],['latte','nv']]},
+ {id:'p2',nome:'Biscotti Avena',marca:'Marca di esempio',ns:'B',v:{kcal:430,gr:15,zu:18,sa:0.6},al:[['frutta a guscio','tracce'],['glutine','contiene'],['latte','assente']]}
+];
+const F=[{id:'f1',cit:'lg-03.2',doc:'Linee guida CREA 2018',sez:'Dolci · Quanto zucchero',pag:41}];
+const T=[{n:'cerca_prodotto',ms:180},{n:'verifica_allergeni',ms:412}];
+const CONV=[
+ {id:1,t:'Biscotti senza frutta a guscio',d:'Oggi, 10:42',g:'Oggi'},
+ {id:2,t:'Quanto zucchero nei succhi?',d:'Ieri, 16:05',g:'Ieri'},
+ {id:3,t:'Confronto yogurt greco',d:'Ieri, 09:12',g:'Ieri'},
+ {id:4,t:'Colazione per i bambini',d:'18 novembre',g:'Prima'},
+ {id:5,t:'Pasta integrale o normale',d:'15 novembre',g:'Prima'}
+];
+const ALL=['frutta a guscio','glutine','latte','uova','soia','arachidi'];
+const ic=id=>`<svg class="ic" aria-hidden="true"><use href="#${id}"/></svg>`;
+const mascot=()=>`<svg class="mascot" viewBox="0 0 64 60" aria-hidden="true"><use href="#gnam"/></svg>`;
+const alTag=(n,e)=>`<span class="al al-${e}">${ic(ICO[e])}${n}: ${LBL[e]}</span>`;
+const nsStrip=n=>`<span class="ns" role="img" aria-label="Nutri-Score ${n}">${['A','B','C','D','E'].map(l=>`<i class="n${l}${l===n?' on':''}">${l}</i>`).join('')}</span>`;
+const miniCard=(p,extra='')=>`<article class="pc ${extra}" data-item="${p.id}"><div class="rowh"><div><h4>${p.nome}</h4><div class="mk">${p.marca}</div></div>${nsStrip(p.ns)}</div><div class="nv"><span><b>${p.v.kcal}</b> kcal</span><span><b>${p.v.gr}</b> g grassi</span><span><b>${p.v.zu}</b> g zuccheri</span><span><b>${p.v.sa}</b> g sale</span></div><div class="als">${p.al.map(a=>alTag(a[0],a[1])).join('')}</div><div class="ex">dati di esempio · per 100 g</div></article>`;
+const fonteBox=f=>`<div class="fonte" data-item="${f.id}"><b>[${f.cit}]</b><div>${f.doc}</div><span>${f.sez} · pag. ${f.pag}</span></div>`;
+const toolsList=()=>`<div class="tl">${T.map(t=>`<div><span>${t.n}</span><span class="okk">ok · ${t.ms} ms</span></div>`).join('')}</div>`;
+const txtGnam=()=>`<p>Ho controllato 2 biscotti del catalogo. Il <button type="button" class="lk" data-focus="p1">Frollini Campagna</button> non contiene frutta a guscio, ma <b>contiene glutine</b>. Per il latte i dati non bastano: risulta <b>non verificabile</b>, non assente. <button type="button" class="cit" data-focus="f1">[lg-03.2]</button></p><p>I <button type="button" class="lk" data-focus="p2">Biscotti Avena</button> possono contenere <b>tracce</b> di frutta a guscio: io li escluderei. Controlla sempre l'etichetta sulla confezione.</p>`;
+const txtUser=()=>`Sono allergico alla frutta a guscio, quale biscotto posso comprare?`;
+const mUser=t=>`<div class="m m-u"><div class="bub"><span class="who">Tu</span>${t}</div></div>`;
+const mGnam=(inner,av=true)=>`<div class="m m-g">${av?`<span class="av">${mascot()}</span>`:''}<div class="bub"><span class="who">Gnam</span>${inner}</div></div>`;
+const convBtn=(c,cls='')=>`<button type="button" class="ci ${cls}${c.id===1?' on':''}" data-conv="${c.id}"><span class="t">${c.t}</span><span class="d">${c.d}</span></button>`;
+const SPRITE=`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></symbol>
+<symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 3v6.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="8" cy="12.6" r="1.3" fill="currentColor"/></symbol>
+<symbol id="i-ok" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-q" viewBox="0 0 16 16"><path d="M5.8 6.2a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2.9-1.2 1.8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="8" cy="12.7" r="1.2" fill="currentColor"/></symbol>
+<symbol id="gnam" viewBox="0 0 64 60"><path d="M10 3h44a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H30L17 57V45h-7a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8z" fill="currentColor"/><circle cx="23" cy="22" r="3.4" fill="var(--face)"/><circle cx="41" cy="22" r="3.4" fill="var(--face)"/><path d="M21 31q11 10 22 0" stroke="var(--face)" stroke-width="3.2" fill="none" stroke-linecap="round"/></symbol>
+</defs></svg>`;
+
+const GXS={};
+document.getElementById("panels").insertAdjacentHTML("afterbegin",SPRITE);
+function chipsInner(k){const s=GXS[k];
+ const chips=s.al.map(a=>`<span class="chip">${a}<button type="button" data-chip-x="${a}" aria-label="Togli ${a}">×</button></span>`).join('');
+ const free=ALL.filter(a=>!s.al.includes(a));
+ const menu=s.menu?`<div class="menu" role="menu">${free.length?free.map(a=>`<button type="button" data-add="${a}">${a}</button>`).join(''):'<div class="none">Hai già aggiunto tutto</div>'}</div>`:'';
+ return `${s.lab===false?'':'<span class="lab">Gnam ricorda:</span>'}${chips}${s.al.length?'':'<span class="lab">nessun allergene</span>'}<button type="button" class="chip add" data-chip-add aria-expanded="${!!s.menu}">+ aggiungi</button>${menu}`;
+}
+function refreshChips(root){const k=root.dataset.k;root.querySelectorAll('[data-chips]').forEach(e=>e.innerHTML=chipsInner(k));if(window.GXHOOK&&GXHOOK[k])GXHOOK[k](root)}
+
+document.addEventListener('click',e=>{
+ const root=e.target.closest('.gx');
+ const v=e.target.closest('[data-setview]');
+ if(v){const w=v.closest('.gx-wrap'),g=w.querySelector('.gx');g.dataset.view=v.dataset.setview;w.querySelectorAll('[data-setview]').forEach(b=>b.setAttribute('aria-pressed',b===v));return}
+ if(!root){document.querySelectorAll('.gx').forEach(r=>{const s=GXS[r.dataset.k];if(s&&s.menu){s.menu=false;refreshChips(r)}});return}
+ const s=GXS[root.dataset.k];
+ const x=e.target.closest('[data-chip-x]');
+ if(x){s.al=s.al.filter(a=>a!==x.dataset.chipX);refreshChips(root);return}
+ if(e.target.closest('[data-chip-add]')){s.menu=!s.menu;refreshChips(root);return}
+ const ad=e.target.closest('[data-add]');
+ if(ad){s.al.push(ad.dataset.add);s.menu=false;refreshChips(root);return}
+ if(s&&s.menu){s.menu=false;refreshChips(root)}
+ const cv=e.target.closest('[data-conv]');
+ if(cv){root.querySelectorAll('[data-conv]').forEach(b=>b.classList.toggle('on',b.dataset.conv===cv.dataset.conv));const c=CONV.find(c=>c.id==cv.dataset.conv);root.querySelectorAll('.gx-title,[data-ctitle]').forEach(t=>t.textContent=c.t);delete root.dataset.sheet;if(root.dataset.screen)root.dataset.screen='chat';return}
+ const fo=e.target.closest('[data-focus]');
+ if(fo){root.querySelectorAll('[data-item]').forEach(i=>i.classList.toggle('focus',i.dataset.item===fo.dataset.focus));const t=root.querySelector('.l-margin [data-item="'+fo.dataset.focus+'"]');if(t&&t.offsetParent)t.scrollIntoView({block:'nearest',behavior:'smooth'});return}
+ const sc=e.target.closest('[data-screen-set]');
+ if(sc){root.dataset.screen=sc.dataset.screenSet;root.querySelectorAll('[data-screen-set]').forEach(b=>b.setAttribute('aria-pressed',b===sc));return}
+ const tr=e.target.closest('[data-tray-set]');
+ if(tr){const t=tr.dataset.traySet;if(root.dataset.tray===t||t==='')delete root.dataset.tray;else root.dataset.tray=t;root.querySelectorAll('[data-tray-set]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.traySet===root.dataset.tray));return}
+ if(e.target.closest('[data-sheet-toggle]')){if(root.dataset.sheet==='open')delete root.dataset.sheet;else root.dataset.sheet='open';return}
+ if(e.target.matches('.sheet')){delete root.dataset.sheet}
+});
+document.addEventListener('submit',e=>{
+ const f=e.target.closest('[data-send]');if(!f)return;e.preventDefault();
+ const root=f.closest('.gx'),inp=f.querySelector('input'),t=inp.value.trim();
+ if(!t||root.hasAttribute('data-busy'))return;
+ const sc=root.querySelector('.scroll');
+ const esc=t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+ sc.insertAdjacentHTML('beforeend',mUser(esc));
+ sc.insertAdjacentHTML('beforeend',mGnam('<span class="dots"><i></i><i></i><i></i></span><span class="dis-hint">Gnam sta scrivendo... (invio disabilitato)</span>').replace('class="m m-g"','class="m m-g typing"'));
+ inp.value='';root.setAttribute('data-busy','');sc.scrollTop=sc.scrollHeight;
+ setTimeout(()=>{const ty=sc.querySelector('.typing');if(ty)ty.outerHTML=mGnam('<p>Risposta <b>simulata</b> per la demo: qui arriverebbe il testo vero dell\'agente.</p>');root.removeAttribute('data-busy');sc.scrollTop=sc.scrollHeight},1400);
+});
+
+const toggle=`<div class="gx-bar" role="group" aria-label="Vista"><button type="button" data-setview="desktop" aria-pressed="true">Desktop</button><button type="button" data-setview="mobile" aria-pressed="false">Mobile</button></div>`;
+const wrap=(hint,html)=>`<div class="gx-wrap"><div class="gx-top"><p class="gx-hint">${hint}</p>${toggle}</div><div class="gx-stage">${html}</div></div>`;
+const comp=(inner='')=>`<form class="comp" data-send>${inner}<input type="text" placeholder="Scrivi a Gnam..." aria-label="Messaggio"><button type="submit" class="go">Invia</button></form>`;
+
+GXS.d1={al:['frutta a guscio'],menu:false};
+GXS.d2={al:['frutta a guscio'],menu:false};
+GXS.d3={al:['frutta a guscio'],menu:false,lab:false};
+
+function d1(){
+ const list=CONV.map(c=>convBtn(c)).join('');
+ const strip=`<div class="strip">${CONV.map(c=>convBtn(c)).join('')}<button type="button" class="plus" aria-label="Nuova conversazione">+</button></div>`;
+ const inline=`<div class="only-m grid" style="margin-top:10px;gap:8px">${P.map(p=>miniCard(p)).join('')}${F.map(fonteBox).join('')}<details class="tools"><summary>Strumenti utilizzati (2)</summary>${toolsList()}</details></div>`;
+ return wrap('<b>Prova:</b> tocca il nome di un prodotto o la citazione [lg-03.2] nel testo: il dettaglio si illumina nel margine a destra. Su Mobile il margine si sposta dentro la risposta e le conversazioni diventano una striscia in alto.',
+ `<div class="gx d1" data-k="d1" data-view="desktop"><div class="gx-in">
+  <aside class="l-list" aria-label="Conversazioni"><div class="brand">${mascot()}<span class="wm">Gnam</span></div><button type="button" class="btn-new">+ Nuova conversazione</button><div class="glabel" style="padding-left:4px">Conversazioni</div>${list}</aside>
+  <section class="pane"><div class="hdr">${mascot()}<div class="gx-title">${CONV[0].t}</div></div>${strip}
+   <div class="scroll">${mUser(txtUser())}${mGnam(txtGnam()+inline)}</div>
+   <div class="chips-row"><div class="chips" data-chips>${chipsInner('d1')}</div></div>${comp()}</section>
+  <aside class="l-margin" aria-label="Dettagli della risposta"><div class="ph">Nel margine</div>
+   <div><div class="sec">Prodotti (2)</div><div style="display:grid;gap:10px">${P.map(p=>miniCard(p)).join('')}</div></div>
+   <div><div class="sec">Fonti (1)</div>${F.map(fonteBox).join('')}</div>
+   <div><div class="sec">Strumenti utilizzati (2)</div>${toolsList()}</div></aside>
+ </div></div>`);
+}
+
+function d2(){
+ const groups=['Oggi','Ieri','Prima'];
+ const list=groups.map(g=>`<div class="glabel">${g}</div>`+CONV.filter(c=>c.g===g).map(c=>convBtn(c)).join('')).join('');
+ const car=`<div class="car" tabindex="0" aria-label="Schede prodotto">${P.map(p=>miniCard(p)).join('')}</div><p class="car-hint">← scorri o trascina le schede →</p>`;
+ const fonti=`<div class="fl">${F.map(f=>`<button type="button" class="cit">[${f.cit}] ${f.doc}, pag. ${f.pag}</button>`).join('')}</div><details class="tools"><summary>Strumenti utilizzati (2)</summary>${toolsList()}</details>`;
+ return wrap('<b>Prova:</b> togli un allergeno con la × o aggiungine uno con «+ aggiungi» nella fascia in alto: è il profilo che Gnam ricorda, sempre visibile. Le schede scorrono di lato. Su Mobile appare la barra in basso Chat | Conversazioni.',
+ `<div class="gx d2" data-k="d2" data-view="desktop" data-screen="chat"><div class="gx-in">
+  <aside class="l-list" aria-label="Conversazioni"><div class="brand">${mascot()}<span class="wm">Gnam</span></div><button type="button" class="btn-new">+ Nuova conversazione</button><input class="search" type="search" placeholder="Cerca nelle conversazioni" aria-label="Cerca">${list}</aside>
+  <section class="pane"><div class="profilo"><div class="txt"><span class="lab">Il tuo profilo allergeni</span><div class="chips" data-chips>${chipsInner('d2')}</div></div></div>
+   <div class="scroll">${mUser(txtUser())}${mGnam(txtGnam()+car+fonti)}</div>${comp()}</section>
+  <nav class="bn" aria-label="Sezioni"><button type="button" data-screen-set="chat" aria-pressed="true">Chat</button><button type="button" data-screen-set="list" aria-pressed="false">Conversazioni <i>5</i></button></nav>
+ </div></div>`);
+}
+
+function d3(){
+ const list=CONV.map(c=>convBtn(c)).join('');
+ const sheet=`<div class="sheet"><div class="card"><button type="button" class="close" data-sheet-toggle>Chiudi</button>${CONV.map(c=>convBtn(c)).join('')}<button type="button" class="btn-new">+ Nuova conversazione</button></div></div>`;
+ const badges=`<div class="badges"><button type="button" data-tray-set="schede" aria-pressed="false">Schede prodotto · 2</button><button type="button" data-tray-set="fonti" aria-pressed="false">Fonti · 1</button><button type="button" data-tray-set="strumenti" aria-pressed="false">Strumenti · 2</button></div>`;
+ const tray=`<div class="tray" aria-live="polite"><div class="tray-in"><div class="tray-top"><span class="sec" style="margin:0">Dettagli della risposta</span><button type="button" data-tray-set="">Chiudi</button></div>
+  <div class="tp" data-tp="schede">${P.map(p=>miniCard(p)).join('')}</div>
+  <div class="tp" data-tp="fonti">${F.map(fonteBox).join('')}</div>
+  <div class="tp" data-tp="strumenti">${toolsList()}</div></div></div>`;
+ return wrap('<b>Prova:</b> tocca «Schede prodotto», «Fonti» o «Strumenti» sotto la risposta: un cassetto sale dal basso e la chat resta leggibile. Gli allergeni stanno dentro la barra di scrittura. Su Mobile le conversazioni si aprono dal bottone in alto.',
+ `<div class="gx d3" data-k="d3" data-view="desktop"><div class="gx-in">
+  <aside class="l-list" aria-label="Conversazioni"><div class="brand">${mascot()}<span class="wm">Gnam</span></div><button type="button" class="btn-new">+ Nuova</button>${list}</aside>
+  <section class="pane"><div class="topbar">${mascot()}<button type="button" class="conv" data-sheet-toggle aria-label="Apri le conversazioni"><span data-ctitle>${CONV[0].t}</span><i>5</i></button></div>
+   <div class="scroll">${mUser('Ciao Gnam, cosa sai fare?')}${mGnam('<p>Cerco nelle linee guida CREA e nel catalogo dei prodotti, e controllo gli allergeni. <b>Non do diete né consigli medici.</b></p>')}${mUser(txtUser())}${mGnam(txtGnam()+badges)}</div>${tray}
+   <form class="comp" data-send><div class="box"><div class="chips" data-chips>${chipsInner('d3')}</div><input type="text" placeholder="Scrivi a Gnam..." aria-label="Messaggio"></div><button type="submit" class="go">Invia</button></form></section>
+ </div>${sheet}</div>`);
+}
+document.querySelector('[data-mount="d1"]').innerHTML=d1();
+document.querySelector('[data-mount="d2"]').innerHTML=d2();
+document.querySelector('[data-mount="d3"]').innerHTML=d3();
+
+</script>
+</div>
+  </main>
+</div>
+
+<script>
+// ── Scocca generica: chip auto-costruiti dai pannelli, uno visibile alla volta ──
+(function(){
+  const panelsBox = document.getElementById('panels');
+  const panels = [...panelsBox.querySelectorAll('.dir-panel')];
+  const chips = document.getElementById('chips');
+
+  // Disegna la chrome (barra nome+mood, riga "perché") dentro ogni pannello dai data-*
+  panels.forEach(p=>{
+    const inner = p.innerHTML;
+    const role = p.dataset.role || '';
+    const tag = role ? `<span class="dir-tag" data-role="${role}">${role}</span>` : `<span class="dir-tag">Direzione</span>`;
+    p.innerHTML = `
+      <div class="dir-card">
+        <div class="dir-head">
+          <div>
+            <div class="dir-name">${p.dataset.name||'Direzione'}</div>
+            <div class="dir-mood">${p.dataset.mood||''}</div>
+          </div>${tag}
+        </div>
+        <div class="dir-body">${inner}</div>
+        ${p.dataset.why ? `<div class="dir-why">✶&nbsp;<span><b>Perché:</b> ${p.dataset.why}</span></div>` : ``}
+      </div>`;
+  });
+
+  function show(i){
+    panels.forEach((p,j)=>p.toggleAttribute('hidden', j!==i));
+    [...chips.children].forEach((c,j)=>c.setAttribute('aria-pressed', j===i));
+  }
+
+  panels.forEach((p,i)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.setAttribute('role','tab');
+    b.setAttribute('aria-pressed', i===0 ? 'true':'false');
+    b.innerHTML = `<span class="swatch"></span>${p.dataset.name || ('Direzione '+(i+1))}`;
+    b.addEventListener('click', ()=>show(i));
+    chips.appendChild(b);
+  });
+
+  show(0);
+
+  // Esempio di interazione "viva ma leggera" con dato finto in localStorage.
+  // (La skill può riusare lo stesso pattern data-save nei pannelli reali.)
+  document.addEventListener('click', e=>{
+    const btn = e.target.closest('[data-save]');
+    if(!btn) return;
+    const on = btn.dataset.on === '1';
+    btn.dataset.on = on ? '0':'1';
+    btn.textContent = on ? 'Salva' : 'Salvato ✓';
+    try{ localStorage.setItem('mockup-demo-saved', on ? '0':'1'); }catch(_){}
+  });
+})();
+</script>
+</body>
+</html>

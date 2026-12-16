@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!--
+  viewer-template.html · scocca del visualizzatore di direzioni (skill `mockup`)
+  ─────────────────────────────────────────────────────────────────────────────
+  SCOCCA FISSA, CONTENUTO VARIABILE.
+  La skill sostituisce SOLO il contenuto di <div id="panels"> con i 3/4 pannelli
+  reali. Ogni direzione è un <section class="dir-panel" data-name data-mood data-why>
+  che contiene SOLO il design di anteprima: la barra-titolo (nome+mood) e la riga
+  "perché" sono disegnate automaticamente dallo script qui sotto.
+  I chip in #chips sono generati automaticamente, uno per pannello.
+  NON modificare la scocca o lo script: cambia solo #panels (e <title>).
+-->
+<title>Chip Gnam ricorda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;1,6..96,500&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14171e; --ink-2:#1b1f28; --ink-3:#232936;
+    --line:#323a4a; --bone:#e9e4d8; --bone-dim:#a39e93;
+    --brass:#e0a96d; --brass-deep:#b9824a; --ok:#7fb59a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(1200px 600px at 80% -10%, #1d2230 0, transparent 60%), var(--ink);
+    color:var(--bone); font-family:"Hanken Grotesk",sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.035;z-index:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .wrap{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:24px 18px 64px}
+
+  header.top{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:18px}
+  .eyebrow{font-size:.7rem;letter-spacing:.28em;text-transform:uppercase;color:var(--brass);font-weight:700}
+  h1{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:clamp(1.4rem,4vw,2rem);margin:.35rem 0 0;letter-spacing:-.015em}
+  .lead{color:var(--bone-dim);font-size:.9rem;margin:.45rem 0 0;max-width:52ch}
+
+  /* chip bar */
+  #chips{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}
+  #chips button{
+    font:inherit;font-weight:600;font-size:.84rem;color:var(--bone-dim);
+    background:var(--ink-2);border:1px solid var(--line);border-radius:11px;
+    padding:10px 15px;min-height:44px;cursor:pointer;display:flex;align-items:center;gap:8px;
+    transition:color .15s ease, background .15s ease, border-color .15s ease;
+  }
+  #chips button:hover{color:var(--bone)}
+  #chips button[aria-pressed="true"]{border-color:var(--brass);color:var(--bone);background:var(--ink-3)}
+  #chips button .swatch{width:11px;height:11px;border-radius:4px;background:var(--brass);flex:none}
+
+  /* palco */
+  #stage{position:relative}
+  .dir-panel[hidden]{display:none}
+  .dir-panel{animation:fade .28s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .dir-card{background:var(--ink-2);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .dir-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid var(--line)}
+  .dir-name{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:1.1rem;line-height:1.15}
+  .dir-mood{font-size:.74rem;color:var(--bone-dim);margin-top:2px}
+  .dir-tag{font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700;padding:5px 9px;border-radius:99px;white-space:nowrap;background:var(--ink-3);color:var(--bone-dim);border:1px solid var(--line)}
+  .dir-tag[data-role="Attuale"]{background:rgba(224,169,109,.16);color:var(--brass);border-color:var(--brass-deep)}
+  .dir-tag[data-role="Variante +"]{background:rgba(127,181,154,.14);color:var(--ok);border-color:#3f5a4f}
+  .dir-body{padding:20px 18px}
+  .dir-why{display:flex;gap:9px;align-items:flex-start;padding:13px 18px;border-top:1px solid var(--line);background:rgba(255,255,255,.015);font-size:.82rem;color:var(--bone-dim)}
+  .dir-why b{color:var(--bone);font-weight:600}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+
+  /* ───────── stili di esempio dei pannelli (la skill li sostituisce) ───────── */
+  .demo-nav{display:flex;gap:8px;align-items:center;font-size:.7rem;color:var(--bone-dim);margin-bottom:14px}
+  .demo-dot{width:8px;height:8px;border-radius:99px;background:var(--line)}
+  .demo-h{margin:0 0 8px;line-height:1.05}
+  .demo-p{margin:0 0 16px;font-size:.86rem;color:var(--bone-dim)}
+  .demo-btn{font:inherit;font-weight:700;font-size:.82rem;border:0;border-radius:9px;padding:11px 16px;min-height:44px;cursor:pointer;transition:transform .12s ease, filter .12s ease}
+  .demo-btn:hover{transform:translateY(-2px);filter:brightness(1.07)}
+  .t-edit .demo-h{font-family:"Bodoni Moda",serif;font-weight:500;font-size:1.7rem;color:#f1ece1}
+  .t-edit .demo-btn{background:#e9e4d8;color:#181818}
+  .t-retro{background:linear-gradient(180deg,#241a12,#1b1f28);margin:-20px -18px;padding:20px 18px;border-radius:0}
+  .t-retro .demo-h{font-family:"Bodoni Moda",serif;font-style:italic;font-weight:500;font-size:1.7rem;color:#f0c98a}
+  .t-retro .demo-btn{background:#d98b3f;color:#1a1206}
+  .t-tech .demo-h{font-family:"Hanken Grotesk";font-weight:700;letter-spacing:-.02em;font-size:1.6rem;color:#dfe7f2}
+  .t-tech .demo-btn{background:#5b7fb0;color:#0c1118}
+</style>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Montserrat:wght@500;600;700&display=swap");
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+.sw{display:flex;gap:8px}
+.ctl button{font:inherit;font-weight:600;font-size:.8rem;min-height:44px;padding:0 16px;border-radius:11px;border:1px solid var(--line);background:var(--ink-3);color:var(--bone-dim);cursor:pointer}
+.ctl button[aria-pressed="true"]{border-color:var(--brass);color:var(--bone)}
+.ctl .az{color:var(--bone)}
+.cornice{display:flex;justify-content:center;background:#0f1218;border-radius:14px;padding:14px;overflow:auto}
+.fr{--bg:#eef2e6;--surf:#fbfcf7;--surf2:#e3e9d6;--ink:#1f2a1c;--mute:#5d6b55;--line:#cfd8bf;--acc:#2f6b3a;
+ width:100%;max-width:880px;height:600px;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:"Montserrat",sans-serif;font-size:14px;border-radius:14px;overflow:hidden;position:relative}
+.fr.mob{max-width:375px;height:640px}
+.fr svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.fr svg.gn{stroke:none;width:26px;height:auto}.lab svg.gn{width:34px}
+.fr button{font:inherit;color:inherit;cursor:pointer}
+.mh{display:flex;align-items:center;min-height:52px;padding:0 16px}
+.mh h4{margin:0;font-family:"Fredoka",sans-serif;font-weight:500;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip{display:flex;align-items:flex-start;gap:8px;padding:2px 16px 12px;border-bottom:1px solid var(--line)}
+.lab{display:flex;align-items:center;gap:8px;min-height:46px;flex:none}
+.lab b{font-family:"Fredoka",sans-serif;font-weight:500;font-size:.98rem;color:var(--ink)}
+.chips{list-style:none;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap;flex:1;min-width:0;align-items:flex-start;padding-top:4px}
+.fr.mob .strip{flex-wrap:nowrap;overflow-x:auto}
+.fr.mob .chips{flex-wrap:nowrap;flex:none}
+.chip{display:inline-flex;position:relative;transform-origin:50% 0;}
+.chip .in{display:inline-flex;align-items:center;gap:2px;height:36px;padding:0 4px 0 12px;font-weight:600;font-size:.82rem;white-space:nowrap}
+.chip .x{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:50%;background:none;position:relative}
+.chip .x::after{content:"";position:absolute;inset:-8px -6px}
+.chip .x svg{width:14px;height:14px;stroke-width:2.4}
+.piu{display:grid;place-items:center;width:44px;height:44px;border:1.5px dashed var(--mute);border-radius:12px;background:none;color:var(--mute);flex:none;transition:border-color .15s,color .15s,background .15s;margin-top:-6px}
+.piu:hover,.piu[aria-expanded="true"]{border-color:var(--acc);color:var(--acc);background:rgba(47,107,58,.08)}
+.chips li.pl{list-style:none}
+.v1 .chip .sl{display:block;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 5px),0 100%);background:#d9c58f;padding:1px 1px 0}
+.v1 .chip .in{height:30px;padding:0 2px 5px 10px;font-size:.76rem;color:#5a4410;background:#f6ecc9;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 5px),0 100%)}
+.v1 .chip .in .x{width:22px;height:22px;opacity:.6}
+.v1 .chip .in .x:hover{opacity:1}
+.v1 .chip .in .x svg{width:12px;height:12px}
+.v1 .chip .x:hover{background:rgba(90,68,16,.14)}
+.v2 .chip .in{background:#dcebd2;color:#1f4a28;border-radius:99px}
+.v2 .chip .x:hover{background:rgba(31,74,40,.15)}
+.v3 .chip .in{background:#f8d9d2;color:#8a2111;border-radius:99px}
+.v3 .chip .x:hover{background:rgba(138,33,17,.15)}
+.chip.nasce{animation:cn-giu .55s cubic-bezier(.2,.8,.2,1)}
+@keyframes cn-giu{0%{transform:translateY(-22px) scaleY(.5);opacity:0}55%{transform:translateY(4px) scaleY(1.06);opacity:1}100%{transform:none}}
+.chip.esce{animation:cn-su .18s ease-in forwards}
+@keyframes cn-su{to{transform:translateY(-12px) scale(.8);opacity:0}}
+.msgs2{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:16px}
+.fr:not(.mob) .msgs2{padding-left:max(16px,calc((100% - 640px)/2));padding-right:max(16px,calc((100% - 640px)/2))}
+.u{align-self:flex-end;max-width:80%;background:#2f6b3a;color:#fff;padding:10px 14px;border-radius:16px 16px 4px 16px;font-weight:500}
+.g{align-self:flex-start;max-width:90%;display:flex;gap:8px;align-items:flex-start}
+.g svg.gn{margin-top:2px}
+.cm{width:100%;max-width:680px;margin:0 auto;padding:0 12px 12px}
+.card{background:var(--surf);border:1.5px solid var(--line);border-radius:22px;padding:10px 10px 10px 16px;display:flex;align-items:center;justify-content:space-between;color:var(--mute);min-height:56px}
+.card i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--acc);color:#fff}
+.scrim2{position:absolute;inset:0;background:rgba(20,28,18,.4);z-index:5}
+.menu2{position:absolute;z-index:6;background:var(--surf);border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.22);border-radius:16px;padding:8px;width:260px;left:16px;top:118px;max-height:340px;overflow:auto}
+.fr.mob .menu2{left:0!important;top:auto!important;right:0;top:auto;bottom:0;width:auto;max-height:70%;border-radius:20px 20px 0 0;padding:10px 14px 18px}
+.mt{margin:6px 8px 6px;font-weight:700;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.mlist{display:flex;flex-direction:column}
+.fr.mob .mlist{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.vo{display:flex;align-items:center;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;font-weight:600;text-align:left}
+.vo:hover,.vo:focus-visible{background:var(--surf2)}
+.vuoto-m{padding:12px;color:var(--mute);font-size:.84rem}
+.toast2{position:absolute;left:50%;bottom:84px;transform:translate(-50%,16px);opacity:0;visibility:hidden;background:#1d2a20;color:#f3f6ec;padding:12px 18px;border-radius:14px;font-weight:600;font-size:.84rem;white-space:nowrap;z-index:7;transition:opacity .2s,transform .25s,visibility 0s .25s;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+.toast2.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .2s,transform .25s}
+.fr.blocca .msgs2{overflow:hidden}
+@media (prefers-reduced-motion:reduce){.chip.nasce,.chip.esce{animation:none!important}.toast2{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="eyebrow">Direzioni a confronto</div>
+    <h1 id="mockTitle">Chip «Gnam ricorda»</h1>
+    <p class="lead">Tocca un nome in alto per cambiare direzione. Ogni tile mostra l'estetica, un'interazione viva e il <b>perché</b>.</p>
+  </header>
+
+  <nav id="chips" role="tablist" aria-label="Direzioni"></nav>
+
+  <main id="stage">
+    <div id="panels">
+<section class="dir-panel" data-name="Segnalibri" data-mood="ocra tenue · come un segnalibro del quaderno" data-why="Il logo è un libro: i chip pendono dalla striscia come segnalibri, sono riconoscibili e non si confondono con il rosso del verdetto." data-role="Variante +">
+<div class="ctl"><div class="sw" role="group" aria-label="Dispositivo"><button type="button" data-disp="mob" aria-pressed="true">Mobile</button><button type="button" data-disp="desk" aria-pressed="false">Desktop</button></div>
+<button type="button" class="az" data-az="simula">Simula: Gnam capisce un allergene</button><button type="button" class="az" data-az="reset">Ricomincia</button></div>
+<div class="cornice"><div class="fr v1 mob" data-var="v1">
+<header class="mh"><h4>Sono celiaco, posso mangiare i biscotti?</h4></header>
+<div class="strip" aria-label="Allergeni che Gnam ricorda"><span class="lab"><svg class="gn" viewBox="0 -22 64 82" aria-hidden="true"><path d="M10 3h44a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H30L17 57V45h-7a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8z" fill="#2f6b3a"/><circle cx="23" cy="18" r="3.4" fill="#fff"/><circle cx="41" cy="18" r="3.4" fill="#fff"/><path d="M21 28q11 8 22 0" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M30 3C28-10 36-19 49-19C50-7 42 1 30 1Z" fill="#8cc27c"/></svg><b>Gnam ricorda:</b></span><ul class="chips"></ul></div>
+<div class="msgs2"><div class="u">Sono celiaco, posso mangiare i biscotti?</div><div class="g"><svg class="gn" viewBox="0 -22 64 82" aria-hidden="true"><path d="M10 3h44a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H30L17 57V45h-7a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8z" fill="#2f6b3a"/><circle cx="23" cy="18" r="3.4" fill="#fff"/><circle cx="41" cy="18" r="3.4" fill="#fff"/><path d="M21 28q11 8 22 0" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M30 3C28-10 36-19 49-19C50-7 42 1 30 1Z" fill="#8cc27c"/></svg><div>Dipende dall'etichetta: guarda se compare il glutine tra gli allergeni.</div></div></div>
+<div class="cm"><div class="card"><span>Scrivi una domanda</span><i><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></i></div></div>
+<div class="scrim2" hidden></div>
+<div class="menu2" role="menu" aria-label="Aggiungi un allergene" hidden><p class="mt">Aggiungi un allergene</p><div class="mlist"></div></div>
+<div class="toast2" role="status" aria-live="polite"></div>
+</div></div></section>
+<section class="dir-panel" data-name="Pillole verdi" data-mood="verde Gnam · chip classici" data-why="Il chip più familiare: zero da imparare, ma è uguale a mille altre app e non racconta il progetto." data-role="" hidden>
+<div class="ctl"><div class="sw" role="group" aria-label="Dispositivo"><button type="button" data-disp="mob" aria-pressed="true">Mobile</button><button type="button" data-disp="desk" aria-pressed="false">Desktop</button></div>
+<button type="button" class="az" data-az="simula">Simula: Gnam capisce un allergene</button><button type="button" class="az" data-az="reset">Ricomincia</button></div>
+<div class="cornice"><div class="fr v2 mob" data-var="v2">
+<header class="mh"><h4>Sono celiaco, posso mangiare i biscotti?</h4></header>
+<div class="strip" aria-label="Allergeni che Gnam ricorda"><span class="lab"><svg class="gn" viewBox="0 -22 64 82" aria-hidden="true"><path d="M10 3h44a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H30L17 57V45h-7a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8z" fill="#2f6b3a"/><circle cx="23" cy="18" r="3.4" fill="#fff"/><circle cx="41" cy="18" r="3.4" fill="#fff"/><path d="M21 28q11 8 22 0" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M30 3C28-10 36-19 49-19C50-7 42 1 30 1Z" fill="#8cc27c"/></svg><b>Gnam ricorda:</b></span><ul class="chips"></ul></div>
+<div class="msgs2"><div class="u">Sono celiaco, posso mangiare i biscotti?</div><div class="g"><svg class="gn" viewBox="0 -22 64 82" aria-hidden="true"><path d="M10 3h44a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H30L17 57V45h-7a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8z" fill="#2f6b3a"/><circle cx="23" cy="18" r="3.4" fill="#fff"/><circle cx="41" cy="18" r="3.4" fill="#fff"/><path d="M21 28q11 8 22 0" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M30 3C28-10 36-19 49-19C50-7 42 1 30 1Z" fill="#8cc27c"/></svg><div>Dipende dall'etichetta: guarda se compare il glutine tra gli allergeni.</div></div></div>
+<div class="cm"><div class="card"><span>Scrivi una domanda</span><i><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></i></div></div>
+<div class="scrim2" hidden></div>
+<div class="menu2" role="menu" aria-label="Aggiungi un allergene" hidden><p class="mt">Aggiungi un allergene</p><div class="mlist"></div></div>
+<div class="toast2" role="status" aria-live="polite"></div>
+</div></div></section>
+<section class="dir-panel" data-name="Rosso attenzione" data-mood="rosso · allarme" data-why="Dice subito «attenzione», ma il rosso nell'app significa già «Da evitare»: due significati per lo stesso colore confondono." data-role="" hidden>
+<div class="ctl"><div class="sw" role="group" aria-label="Dispositivo"><button type="button" data-disp="mob" aria-pressed="true">Mobile</button><button type="button" data-disp="desk" aria-pressed="false">Desktop</button></div>
+<button type="button" class="az" data-az="simula">Simula: Gnam capisce un allergene</button><button type="button" class="az" data-az="reset">Ricomincia</button></div>
+<div class="cornice"><div class="fr v3 mob" data-var="v3">
+<header class="mh"><h4>Sono celiaco, posso mangiare i biscotti?</h4></header>
+<div class="strip" aria-label="Allergeni che Gnam ricorda"><span class="lab"><svg class="gn" viewBox="0 -22 64 82" aria-hidden="true"><path d="M10 3h44a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H30L17 57V45h-7a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8z" fill="#2f6b3a"/><circle cx="23" cy="18" r="3.4" fill="#fff"/><circle cx="41" cy="18" r="3.4" fill="#fff"/><path d="M21 28q11 8 22 0" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M30 3C28-10 36-19 49-19C50-7 42 1 30 1Z" fill="#8cc27c"/></svg><b>Gnam ricorda:</b></span><ul class="chips"></ul></div>
+<div class="msgs2"><div class="u">Sono celiaco, posso mangiare i biscotti?</div><div class="g"><svg class="gn" viewBox="0 -22 64 82" aria-hidden="true"><path d="M10 3h44a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H30L17 57V45h-7a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8z" fill="#2f6b3a"/><circle cx="23" cy="18" r="3.4" fill="#fff"/><circle cx="41" cy="18" r="3.4" fill="#fff"/><path d="M21 28q11 8 22 0" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M30 3C28-10 36-19 49-19C50-7 42 1 30 1Z" fill="#8cc27c"/></svg><div>Dipende dall'etichetta: guarda se compare il glutine tra gli allergeni.</div></div></div>
+<div class="cm"><div class="card"><span>Scrivi una domanda</span><i><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></i></div></div>
+<div class="scrim2" hidden></div>
+<div class="menu2" role="menu" aria-label="Aggiungi un allergene" hidden><p class="mt">Aggiungi un allergene</p><div class="mlist"></div></div>
+<div class="toast2" role="status" aria-live="polite"></div>
+</div></div></section>
+</div>
+  </main>
+</div>
+
+<script>
+// ── Scocca generica: chip auto-costruiti dai pannelli, uno visibile alla volta ──
+(function(){
+  const panelsBox = document.getElementById('panels');
+  const panels = [...panelsBox.querySelectorAll('.dir-panel')];
+  const chips = document.getElementById('chips');
+
+  // Disegna la chrome (barra nome+mood, riga "perché") dentro ogni pannello dai data-*
+  panels.forEach(p=>{
+    const inner = p.innerHTML;
+    const role = p.dataset.role || '';
+    const tag = role ? `<span class="dir-tag" data-role="${role}">${role}</span>` : `<span class="dir-tag">Direzione</span>`;
+    p.innerHTML = `
+      <div class="dir-card">
+        <div class="dir-head">
+          <div>
+            <div class="dir-name">${p.dataset.name||'Direzione'}</div>
+            <div class="dir-mood">${p.dataset.mood||''}</div>
+          </div>${tag}
+        </div>
+        <div class="dir-body">${inner}</div>
+        ${p.dataset.why ? `<div class="dir-why">✶&nbsp;<span><b>Perché:</b> ${p.dataset.why}</span></div>` : ``}
+      </div>`;
+  });
+
+  function show(i){
+    panels.forEach((p,j)=>p.toggleAttribute('hidden', j!==i));
+    [...chips.children].forEach((c,j)=>c.setAttribute('aria-pressed', j===i));
+  }
+
+  panels.forEach((p,i)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.setAttribute('role','tab');
+    b.setAttribute('aria-pressed', i===0 ? 'true':'false');
+    b.innerHTML = `<span class="swatch"></span>${p.dataset.name || ('Direzione '+(i+1))}`;
+    b.addEventListener('click', ()=>show(i));
+    chips.appendChild(b);
+  });
+
+  show(0);
+
+  // Esempio di interazione "viva ma leggera" con dato finto in localStorage.
+  // (La skill può riusare lo stesso pattern data-save nei pannelli reali.)
+  document.addEventListener('click', e=>{
+    const btn = e.target.closest('[data-save]');
+    if(!btn) return;
+    const on = btn.dataset.on === '1';
+    btn.dataset.on = on ? '0':'1';
+    btn.textContent = on ? 'Salva' : 'Salvato ✓';
+    try{ localStorage.setItem('mockup-demo-saved', on ? '0':'1'); }catch(_){}
+  });
+})();
+</script>
+<script>
+(function(){
+  const TUTTI=[["glutine","glutine"],["crostacei","crostacei"],["uova","uova"],["pesce","pesce"],["arachidi","arachidi"],["soia","soia"],["latte","latte"],["frutta_a_guscio","frutta a guscio"],["sedano","sedano"],["senape","senape"],["sesamo","sesamo"],["solfiti","solfiti"],["lupini","lupini"],["molluschi","molluschi"]];
+  const nome=Object.fromEntries(TUTTI);
+  const X='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const ridotto=matchMedia("(prefers-reduced-motion: reduce)");
+  const statoIniziale=["glutine"];
+  document.querySelectorAll(".dir-panel").forEach(p=>{
+    const fr=p.querySelector(".fr"),lista=p.querySelector(".chips"),menu=p.querySelector(".menu2"),mlist=p.querySelector(".mlist"),scrim=p.querySelector(".scrim2"),toast=p.querySelector(".toast2");
+    let sel=[],tt=0;
+    function dire(t){toast.textContent=t;toast.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>toast.classList.remove("on"),2600);}
+    function chiudiMenu(){p.querySelector(".piu")?.setAttribute("aria-expanded","false");menu.hidden=true;scrim.hidden=true;fr.classList.remove("blocca");}
+    function disegna(nuovo){
+      lista.innerHTML="";
+      sel.forEach(k=>{const li=document.createElement("li");li.className="chip"+(k===nuovo&&!ridotto.matches?" nasce":"");li.dataset.k=k;li.innerHTML='<span class="sl"><span class="in"><span>'+nome[k]+'</span><button type="button" class="x" aria-label="Togli '+nome[k]+'">'+X+"</button></span></span>";lista.append(li);});
+      const pl=document.createElement("li");pl.className="pl";pl.innerHTML='<button type="button" class="piu" aria-label="Aggiungi un allergene" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>';lista.append(pl);
+    }
+    function aggiungi(k,daAgente){if(sel.includes(k))return;sel.push(k);disegna(k);dire(daAgente?"Gnam ha segnato: "+nome[k]:"Aggiunto: "+nome[k]);}
+    function togli(k){
+      const li=lista.querySelector('[data-k="'+k+'"]');
+      const fatto=()=>{sel=sel.filter(x=>x!==k);disegna();dire("Tolto: "+nome[k]);};
+      if(li&&!ridotto.matches){li.classList.remove("nasce");li.classList.add("esce");setTimeout(fatto,180);}else fatto();
+    }
+    function apriMenu(){
+      const liberi=TUTTI.filter(([k])=>!sel.includes(k));
+      mlist.innerHTML=liberi.length?liberi.map(([k,n])=>'<button type="button" class="vo" role="menuitem" data-k="'+k+'">'+n+"</button>").join(""):'<p class="vuoto-m">Li hai già tutti.</p>';
+      menu.hidden=false;
+      const bt=p.querySelector(".piu");bt.setAttribute("aria-expanded","true");
+      if(!fr.classList.contains("mob")){const r=bt.getBoundingClientRect(),f=fr.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(r.left-f.left,f.width-menu.offsetWidth-8))+"px";menu.style.top=(r.bottom-f.top+6)+"px";}
+      if(fr.classList.contains("mob")){scrim.hidden=false;fr.classList.add("blocca");}
+      (mlist.querySelector(".vo")||menu).focus?.();
+    }
+    p.addEventListener("click",e=>{
+      const d=e.target.closest("[data-disp]");
+      if(d){p.querySelectorAll("[data-disp]").forEach(b=>b.setAttribute("aria-pressed",b===d));fr.classList.toggle("mob",d.dataset.disp==="mob");chiudiMenu();return;}
+      const az=e.target.closest("[data-az]");
+      if(az){chiudiMenu();if(az.dataset.az==="reset"){sel=[...statoIniziale];disegna();return;}
+        const liberi=TUTTI.map(t=>t[0]).filter(k=>!sel.includes(k));if(liberi.length)aggiungi(["latte","arachidi","uova","soia"].find(k=>!sel.includes(k))||liberi[0],true);return;}
+      if(e.target.closest(".x")){togli(e.target.closest(".chip").dataset.k);return;}
+      if(e.target.closest(".piu")){menu.hidden?apriMenu():chiudiMenu();return;}
+      const vo=e.target.closest(".vo");
+      if(vo){chiudiMenu();aggiungi(vo.dataset.k,false);return;}
+      if(e.target.closest(".scrim2")||(!e.target.closest(".menu2")&&!menu.hidden))chiudiMenu();
+    });
+    p.addEventListener("keydown",e=>{if(e.key==="Escape")chiudiMenu();});
+    sel=[...statoIniziale];disegna();
+  });
+})();
+</script>
+</body>
+</html>

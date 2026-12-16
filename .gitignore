@@ -1,14 +1,29 @@
-.env
-.venv/
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
 .pytest_cache/
-node_modules/
-dati/
+build/
+dist/
+
+# Configurazione locale
+.env
+
+# Dati, modelli e indici generati (solo nella radice: server_mcp/dati e retrieval/dati sono versionate)
+*.db
+/dati/
 models/
 indexes/
+node_modules/
+
+# Log
 logs/
 *.log
-.DS_Store
-.idea/
+
+# Editor e sistema
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db
