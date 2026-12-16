@@ -13,10 +13,42 @@ services:
       timeout: 3s
       retries: 20
 
+  # Server MCP con gli strumenti (catalogo, allergeni, linee guida).
+  # Al primo avvio indicizza il PDF CREA (~14 minuti su CPU); catalogo e indice
+  # restano nel volume dati_mcp, quindi gli avvii successivi sono rapidi.
+  mcp:
+    build:
+      context: .
+      dockerfile: server_mcp/Dockerfile
+    volumes:
+      - dati_mcp:/dati
+
+  # Agente vero (LangGraph). Per tornare all'agente finto:
+  # dockerfile: agente-finto/Dockerfile
   agente:
     build:
       context: .
-      dockerfile: agente-finto/Dockerfile
+      dockerfile: agente/Dockerfile
+    environment:
+      LMSTUDIO_BASE_URL: ${LMSTUDIO_BASE_URL:-http://host.docker.internal:1234/v1}
+      MODELLO: ${MODELLO:-gemma-4-e4b}
+      LLM_TIMEOUT_S: ${LLM_TIMEOUT_S:-120}
+      MCP_URL: ${MCP_URL:-http://mcp:8000/mcp}
+      MCP_TENTATIVI_EXTRA: ${MCP_TENTATIVI_EXTRA:-2}
+      MCP_PAUSA_S: ${MCP_PAUSA_S:-1}
+      MAX_ITERAZIONI: ${MAX_ITERAZIONI:-6}
+      CRONOLOGIA_MAX_MESSAGGI: ${CRONOLOGIA_MAX_MESSAGGI:-6}
+      CONTESTO_BUDGET_TOKEN: ${CONTESTO_BUDGET_TOKEN:-6000}
+      PASSAGGIO_MAX_CARATTERI: ${PASSAGGIO_MAX_CARATTERI:-1200}
+      PRODOTTI_RECENTI_MAX: ${PRODOTTI_RECENTI_MAX:-5}
+    # LM Studio gira sul computer, fuori da Docker (necessario su Linux).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # service_started e non service_healthy: l'interfaccia parte subito anche
+    # mentre il server MCP indicizza; l'agente si ricollega da solo alla prima domanda.
+    depends_on:
+      mcp:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8001/salute', timeout=2)"]
       interval: 5s
@@ -53,3 +85,4 @@ services:
 
 volumes:
   dati_database:
+  dati_mcp:

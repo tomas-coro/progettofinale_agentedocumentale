@@ -35,7 +35,7 @@ Il front-end parla solo con il back-end. Il back-end salva le conversazioni e in
 
 ## Avvio
 
-Serve Docker. Testato su Docker 29 (macOS).
+Serve Docker. Testato su Docker 29 (macOS e Windows 11). LM Studio deve girare sul computer, porta 1234, con il modello `gemma-4-e4b` caricato.
 
 ```bash
 cp .env.example .env        # poi cambia POSTGRES_PASSWORD e DATABASE_URL (stessa password)
@@ -44,7 +44,7 @@ docker compose up -d --build
 
 Apri http://localhost:8080. L'API del back-end con la documentazione OpenAPI è su http://127.0.0.1:8000/docs. Per fermare tutto: `docker compose down` (aggiungi `-v` per cancellare anche le conversazioni).
 
-Per ora il servizio `agente` è l'**agente finto** (`agente-finto/`): risponde con testi di esempio e rispetta il contratto. Per provarlo: una domanda con "biscotti" o "allergeni" mostra scheda prodotto, Nutri-Score e allergeni; una con "errore" simula il modello spento. Quando l'agente vero di Syria è pronto, in `docker-compose.yml` si cambia solo `build: ./agente-finto` in `build: ./agente`.
+Il servizio `agente` è l'agente vero (`agente/`, LangGraph), che usa il servizio `mcp` (server MCP con catalogo, allergeni e ricerca nelle Linee guida). **Primo avvio:** la build scarica il modello di embedding (circa 2 GB) e il server MCP indicizza il PDF CREA. Su un portatile Windows senza GPU ci sono voluti circa 30 minuti. Nel frattempo l'interfaccia funziona già, ma le domande ricevono l'errore `strumento_non_disponibile` e `/api/stato` mostra `"mcp": "non_raggiungibile"`. Catalogo e indice restano nel volume `dati_mcp`, quindi gli avvii successivi sono rapidi. Per tornare all'agente finto (`agente-finto/`, senza LM Studio) basta cambiare in `docker-compose.yml` il `dockerfile` del servizio `agente` in `agente-finto/Dockerfile`.
 
 ## Test
 
@@ -62,8 +62,8 @@ cd frontend && uv run pytest       # pagine, componenti, sicurezza dei contenuti
 | Contratti tra componenti | `condivisi/contratti.py` (di Syria, adottato il 1/12) e riassunto in `docs/contratti.md`; ricerca ancora da approvare con Jiawei |
 | Interfaccia web | scheletro funzionante: conversazioni, streaming con Markdown formattato in tempo reale, schede prodotto, fonti, strumenti, errori, tema, gesture |
 | Back-end e database | funzionanti con PostgreSQL |
-| Agente e server MCP | l'agente finto parla già il contratto di Syria; l'agente vero e il server MCP (ramo `feature/agente`) vanno ancora uniti al compose |
-| Ingestion e retrieval | pipeline di Jiawei pronta nel ramo `feature/retrieval` (`retrieval/`: PDF, chunking, embedding e5-large, indice Chroma, ricerca con `LineeGuidaCREA`); da unire in `dev` e collegare al server MCP. Limiti noti nel suo README |
-| Docker Compose | 4 servizi: database, agente, back-end, front-end. Manca il server MCP, che include l'indice Chroma incorporato (non è un servizio a parte). Il primo avvio indicizza per circa 14 minuti e l'immagine cresce di circa 4 GB (dati del README di Jiawei, non provati) |
+| Agente e server MCP | agente vero e server MCP nel compose; provati dall'interfaccia con Gemma 4 E4B (domanda sugli allergeni e domanda sulle Linee guida con citazione) |
+| Ingestion e retrieval | pipeline di Jiawei pronta nel ramo `feature/retrieval` (`retrieval/`: PDF, chunking, embedding e5-large, indice Chroma, ricerca con `LineeGuidaCREA`); collegata al server MCP (`cerca_linee_guida`). Limiti noti nel suo README |
+| Docker Compose | 5 servizi: database, mcp (server MCP con l'indice Chroma incorporato), agente, back-end, front-end |
 
 Limiti noti dell'interfaccia, da sistemare: i caratteri arrivano da Google Fonts (serve la rete).
