@@ -57,7 +57,9 @@ cd frontend && uv run pytest       # pagine, componenti, sicurezza dei contenuti
 
 ### Catalogo prodotti da Open Food Facts
 
-Il server MCP parte con 12 prodotti di prova (`server_mcp/dati/catalogo_prova.json`). Per usare prodotti veri si scarica il catalogo da Open Food Facts (serve internet, circa un minuto):
+Con Docker il catalogo vero è attivo di default: durante la build del servizio `mcp` vengono scaricati da Open Food Facts circa 200 prodotti (serve internet, circa 30 secondi). Per usare i 12 prodotti inventati di prova, senza internet, scrivere `CATALOGO=prova` nel `.env` e lanciare `docker compose up -d --build`. Ogni catalogo ha il suo database nel volume (`catalogo_off.db`, `catalogo_prova.db`), quindi si passa dall'uno all'altro senza cancellare niente. Un catalogo già scaricato però non si aggiorna da solo: per riscaricarlo servono `docker compose build --no-cache mcp` e `docker compose down -v`.
+
+Senza Docker il server parte con i 12 prodotti di prova (`server_mcp/dati/catalogo_prova.json`). Per usare prodotti veri si scarica il catalogo a mano (serve internet, circa un minuto):
 
 ```bash
 python -m server_mcp.acquisizione_off --per-categoria 50 --uscita dati/catalogo_off.json

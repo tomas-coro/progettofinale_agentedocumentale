@@ -20,6 +20,9 @@ services:
     build:
       context: .
       dockerfile: server_mcp/Dockerfile
+      args:
+        # off = prodotti veri da Open Food Facts, scaricati nella build; prova = 12 prodotti inventati.
+        CATALOGO: ${CATALOGO:-off}
     volumes:
       - dati_mcp:/dati
 
