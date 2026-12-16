@@ -4,6 +4,8 @@ Avvio: `python -m server_mcp.server` → http://0.0.0.0:8000/mcp
 Variabili d'ambiente (tutte facoltative):
 - CATALOGO_DB: percorso del database SQLite (default `catalogo.db`);
 - DATI_DIR: cartella con i JSON di prova (default la cartella `dati` del progetto);
+- CATALOGO_JSON: JSON da cui creare il catalogo (default `catalogo_prova.json` in DATI_DIR;
+  per i prodotti veri quello scritto da `python -m server_mcp.acquisizione_off`);
 - PASSAGGIO_MAX_CARATTERI: lunghezza massima di un passaggio (default 1200).
 La ricerca nelle linee guida usa l'indice creato da `python -m retrieval.ingest`
 (variabili RAG_* e CHROMA_PATH: vedi retrieval/README.md).
@@ -82,7 +84,9 @@ def main() -> None:
     percorso_db = Path(os.environ.get("CATALOGO_DB", "catalogo.db"))
     max_caratteri = int(os.environ.get("PASSAGGIO_MAX_CARATTERI", "1200"))
 
-    crea_db(cartella_dati / "catalogo_prova.json", percorso_db)  # solo se non esiste
+    percorso_json = Path(os.environ.get("CATALOGO_JSON", cartella_dati / "catalogo_prova.json"))
+
+    crea_db(percorso_json, percorso_db)  # solo se il database non esiste già
     server = crea_server(Catalogo(percorso_db), LineeGuidaCREA(max_caratteri))
     print("Server MCP in ascolto su http://0.0.0.0:8000/mcp", flush=True)
     server.run(transport="streamable-http")

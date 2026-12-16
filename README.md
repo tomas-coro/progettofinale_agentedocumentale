@@ -55,6 +55,24 @@ cd backend && uv run pytest        # API, salvataggio, errori, streaming
 cd frontend && uv run pytest       # pagine, componenti, sicurezza dei contenuti
 ```
 
+### Catalogo prodotti da Open Food Facts
+
+Il server MCP parte con 12 prodotti di prova (`server_mcp/dati/catalogo_prova.json`). Per usare prodotti veri si scarica il catalogo da Open Food Facts (serve internet, circa un minuto):
+
+```bash
+python -m server_mcp.acquisizione_off --per-categoria 50 --uscita dati/catalogo_off.json
+```
+
+Scarica i prodotti venduti in Italia più scansionati di quattro categorie (biscotti, cereali, yogurt, bevande analcoliche) e scarta quelli senza codice a barre, nome o marca. I valori mancanti restano vuoti, mai stimati. Prova del 16/12/2026: 200 prodotti, 139 con gli ingredienti in italiano. Per gli altri la verifica degli allergeni risponde «non verificabile».
+
+Poi si avvia il server MCP con `CATALOGO_JSON` che punta al file scaricato e con un `CATALOGO_DB` nuovo, perché il database esistente non viene ricreato:
+
+```bash
+CATALOGO_JSON=dati/catalogo_off.json CATALOGO_DB=dati/catalogo_off.db python -m server_mcp.server
+```
+
+La cartella `dati/` nella radice è esclusa da Git: i dati scaricati non vanno nel repository.
+
 ## Stato
 
 | Componente | Stato |
