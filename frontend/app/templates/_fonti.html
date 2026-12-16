@@ -1,0 +1,19 @@
+{% if fonti %}
+<div class="fonti">
+  <div class="lbl">Fonti</div>
+  <ol class="note">
+  {% for r in fonti | note(testo) %}
+    {% set f = r.fonte %}
+    {% set u = f.url | url_sicuro %}
+    {% set parti = ["Direttiva " ~ f.direttiva ~ (": " ~ f.titolo_direttiva if f.titolo_direttiva else ""), f.sezione] | select | join(" · ") %}
+    <li data-n="{{ r.n }}" data-id="{{ r.id }}">
+      <span class="nn">{{ r.n }}</span>
+      <span class="nt">
+        {% if u %}<a href="{{ u }}" target="_blank" rel="noopener noreferrer">{{ f.documento }}</a>{% else %}{{ f.documento }}{% endif %}
+        <small>{{ parti }}{% if f.pagina %}{{ ", " if parti }}p. {{ f.pagina }}{% endif %}</small>
+      </span>
+    </li>
+  {% endfor %}
+  </ol>
+</div>
+{% endif %}

@@ -1,0 +1,74 @@
+[
+  {
+    "codice_a_barre": "0000000000001", "nome": "Frollini Dorati", "marca": "Forno Alfa", "categoria": "biscotti",
+    "nutriscore": "d", "energia_kcal": 495, "grassi": 22.0, "zuccheri": 24.0, "sale": 0.55, "proteine": 8.0,
+    "ingredienti": "farina di frumento, zucchero, burro, granella di arachidi, uova, agenti lievitanti",
+    "allergens_tags": ["en:gluten", "en:peanuts", "en:milk", "en:eggs"], "traces_tags": ["en:soybeans"]
+  },
+  {
+    "codice_a_barre": "0000000000002", "nome": "Frollini Leggeri", "marca": "Forno Alfa", "categoria": "biscotti",
+    "nutriscore": "b", "energia_kcal": 420, "grassi": 11.0, "zuccheri": 15.0, "sale": 0.40, "proteine": 9.5,
+    "ingredienti": "farina integrale di frumento, zucchero di canna, olio di girasole, agenti lievitanti",
+    "allergens_tags": ["en:gluten"], "traces_tags": ["en:nuts"]
+  },
+  {
+    "codice_a_barre": "0000000000003", "nome": "Biscotti Rustici", "marca": "Mulino Beta", "categoria": "biscotti",
+    "nutriscore": "c", "energia_kcal": 460, "grassi": 17.0, "zuccheri": 20.0, "sale": 0.50, "proteine": 7.5,
+    "ingredienti": null,
+    "allergens_tags": [], "traces_tags": []
+  },
+  {
+    "codice_a_barre": "0000000000004", "nome": "Yogurt Bianco", "marca": "Latteria Gamma", "categoria": "yogurt",
+    "nutriscore": "a", "energia_kcal": 62, "grassi": 3.2, "zuccheri": null, "sale": 0.12, "proteine": 3.8,
+    "ingredienti": "latte intero, fermenti lattici vivi",
+    "allergens_tags": ["en:milk"], "traces_tags": []
+  },
+  {
+    "codice_a_barre": "0000000000005", "nome": "Cereali Croccanti al Miele", "marca": "Colazione Delta", "categoria": "cereali",
+    "nutriscore": "c", "energia_kcal": 390, "grassi": 3.0, "zuccheri": 28.0, "sale": 0.60, "proteine": 7.0,
+    "ingredienti": "mais, frumento, zucchero, miele, sale",
+    "allergens_tags": ["en:gluten"], "traces_tags": ["en:nuts", "en:milk"]
+  },
+  {
+    "codice_a_barre": "0000000000006", "nome": "Cereali al Cioccolato", "marca": "Colazione Delta", "categoria": "cereali",
+    "nutriscore": "d", "energia_kcal": 400, "grassi": 5.5, "zuccheri": 33.0, "sale": 0.45, "proteine": 7.5,
+    "ingredienti": "farina di frumento, zucchero, cacao magro in polvere, latte in polvere, sale",
+    "allergens_tags": ["en:gluten", "en:milk"], "traces_tags": ["en:nuts", "en:soybeans"]
+  },
+  {
+    "codice_a_barre": "0000000000007", "nome": "Cereali Integrali Fibra", "marca": "Colazione Delta", "categoria": "cereali",
+    "nutriscore": "a", "energia_kcal": 350, "grassi": 3.5, "zuccheri": 8.0, "sale": 0.30, "proteine": 11.0,
+    "ingredienti": "frumento integrale, crusca di frumento, orzo, estratto di malto",
+    "allergens_tags": ["en:gluten"], "traces_tags": []
+  },
+  {
+    "codice_a_barre": "0000000000008", "nome": "Cereali Soffiati di Riso", "marca": "Campi Zeta", "categoria": "cereali",
+    "nutriscore": "b", "energia_kcal": 380, "grassi": 1.5, "zuccheri": 9.0, "sale": 0.80, "proteine": 6.5,
+    "ingredienti": "riso, zucchero, sale, estratto di malto d'orzo",
+    "allergens_tags": ["en:gluten"], "traces_tags": []
+  },
+  {
+    "codice_a_barre": "0000000000009", "nome": "Cereali Muesli Frutta Secca", "marca": "Campi Zeta", "categoria": "cereali",
+    "nutriscore": "b", "energia_kcal": 410, "grassi": 12.0, "zuccheri": 18.0, "sale": 0.10, "proteine": 10.0,
+    "ingredienti": "fiocchi d'avena, uvetta, nocciole, mandorle, semi di girasole",
+    "allergens_tags": ["en:gluten", "en:nuts"], "traces_tags": ["en:peanuts", "en:sesame-seeds"]
+  },
+  {
+    "codice_a_barre": "0000000000010", "nome": "Cereali Fiocchi di Mais", "marca": "Campi Zeta", "categoria": "cereali",
+    "nutriscore": "c", "energia_kcal": 375, "grassi": 0.9, "zuccheri": 8.0, "sale": 1.10, "proteine": 7.0,
+    "ingredienti": "mais, zucchero, sale, estratto di malto d'orzo",
+    "allergens_tags": ["en:gluten"], "traces_tags": []
+  },
+  {
+    "codice_a_barre": "0000000000011", "nome": "Yogurt alla Fragola", "marca": "Latteria Gamma", "categoria": "yogurt",
+    "nutriscore": "c", "energia_kcal": 98, "grassi": 2.6, "zuccheri": 13.5, "sale": 0.10, "proteine": 3.4,
+    "ingredienti": "latte parzialmente scremato, preparazione alla fragola (zucchero, fragole), fermenti lattici vivi",
+    "allergens_tags": ["en:milk"], "traces_tags": []
+  },
+  {
+    "codice_a_barre": "0000000000012", "nome": "Succo di Pesca", "marca": "Fonte Epsilon", "categoria": "bevande",
+    "nutriscore": "e", "energia_kcal": 55, "grassi": 0.0, "zuccheri": 13.0, "sale": 0.01, "proteine": 0.3,
+    "ingredienti": "acqua, purea di pesca, zucchero, acido citrico",
+    "allergens_tags": [], "traces_tags": []
+  }
+]

@@ -1,0 +1,11 @@
+{% from "_icone.html" import icona %}
+{% from "_mascotte.html" import mascotte %}
+<div class="ricorda" id="ricorda" role="group" aria-label="Allergeni che Gnam ricorda">
+  <span class="rl">{{ mascotte("rest", "md") }}<b>Gnam ricorda:</b></span>
+  <ul class="rchips">
+    {%- for a in allergeni_utente %}
+    <li class="rchip" data-k="{{ a }}"><span class="sl"><span class="in"><span class="rt">{{ a | nome_allergene }}</span><button type="button" class="x" aria-label="Togli {{ a | nome_allergene }}">{{ icona('x') }}</button></span></span></li>
+    {%- endfor %}
+    <li><button type="button" class="piu" id="piu-allergene" aria-label="Aggiungi un allergene" aria-haspopup="menu" aria-expanded="false">{{ icona('plus') }}</button></li>
+  </ul>
+</div>
