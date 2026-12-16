@@ -1,0 +1,10 @@
+# File da non inviare a Docker durante la build
+.git
+.venv
+.pytest_cache
+.superpowers
+**/__pycache__
+**/*.egg-info
+**/*.db
+retrieval/chroma_db
+retrieval/.cache
